@@ -125,6 +125,35 @@ class StatementTests(unittest.TestCase):
         stmt.end_balance = stmt.start_balance
         statement.validate_statement(stmt)
 
+    def test_strict_balance_reconciliation_checks_empty_bank_statements(self) -> None:
+        stmt = self.strict_statement()
+        stmt.lines.clear()
+        stmt.start_balance = Decimal("100000000")
+        stmt.end_balance = Decimal("100000000.01")
+        stmt.assert_valid()  # Legacy tolerance remains unchanged.
+        with self.assertRaisesRegex(ValidationError, "Exact balance"):
+            statement.validate_statement(stmt)
+        stmt.end_balance = stmt.start_balance
+        statement.validate_statement(stmt)
+
+    def test_strict_bank_reconciliation_does_not_apply_to_investment_only_data(
+        self,
+    ) -> None:
+        stmt = self.strict_statement()
+        stmt.lines.clear()
+        stmt.invest_lines.append(
+            statement.InvestStatementLine(
+                "investment",
+                stmt.start_date,
+                trntype="INVBANKTRAN",
+                trntype_detailed="INT",
+                amount=Decimal("1"),
+            )
+        )
+        stmt.start_balance = Decimal("100")
+        stmt.end_balance = Decimal("101")
+        statement.validate_statement(stmt)
+
     def test_validation_errors_remain_assertion_errors(self) -> None:
         account = statement.BankAccount("bank", "account", "invalid")
         with self.assertRaises(ValidationError) as error:

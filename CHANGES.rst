@@ -28,6 +28,8 @@ Changes
   legacy namespace plugins (#330), using standard-library namespace extension.
 - Reject non-finite reconciliation inputs before arithmetic, including signaling
   NaNs, and validate explicit debt par values before comparing security metadata.
+- Apply strict balance reconciliation to empty bank statements as well, while
+  preserving the separate handling of investment-only statements.
 
 
 0.9.3 (2025-09-10)

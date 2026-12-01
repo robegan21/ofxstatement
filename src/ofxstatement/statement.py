@@ -561,7 +561,11 @@ def validate_statement(stmt: Statement) -> None:
         if isinstance(line, StatementLine) and line.amount is None:
             raise exceptions.ValidationError("Missing transaction amount", line)
 
-    if stmt.lines and stmt.start_balance is not None and stmt.end_balance is not None:
+    if (
+        (stmt.lines or not stmt.invest_lines)
+        and stmt.start_balance is not None
+        and stmt.end_balance is not None
+    ):
         # Decimal(str(...)) also supports legacy plugins providing finite floats
         # without introducing new binary rounding error during summation.
         amounts = [D(str(line.amount)) for line in stmt.lines]
