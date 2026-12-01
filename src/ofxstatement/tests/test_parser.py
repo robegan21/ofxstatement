@@ -2,8 +2,60 @@ import io
 from textwrap import dedent
 from unittest import TestCase
 from decimal import Decimal
+from datetime import datetime
+from typing import Iterable, Optional
 
 from ofxstatement.parser import CsvStatementParser, StatementParser
+from ofxstatement.statement import StatementLine, InvestStatementLine
+
+
+class InvestmentParserTest(TestCase):
+    def test_separate_bank_and_investment_hooks(self) -> None:
+        class MixedParser(StatementParser[str]):
+            def split_records(self) -> Iterable[str]:
+                return ["bank", "investment", "skip"]
+
+            def parse_record(self, line: str) -> Optional[StatementLine]:
+                if line == "bank":
+                    return StatementLine(
+                        "bank", datetime(2026, 1, 1), amount=Decimal("1")
+                    )
+                return None
+
+            def parse_invest_record(self, line: str) -> Optional[InvestStatementLine]:
+                if line == "investment":
+                    return InvestStatementLine(
+                        "investment",
+                        datetime(2026, 1, 1),
+                        trntype="INVBANKTRAN",
+                        trntype_detailed="INT",
+                        amount=Decimal("1"),
+                    )
+                return None
+
+        parser = MixedParser()
+        statement = parser.parse()
+        self.assertEqual([line.id for line in statement.lines], ["bank"])
+        self.assertEqual([line.id for line in statement.invest_lines], ["investment"])
+        self.assertEqual(parser.cur_record, 3)
+
+    def test_investment_only_parser_can_reuse_generic_parse(self) -> None:
+        class InvestParser(StatementParser[str]):
+            def split_records(self) -> Iterable[str]:
+                return ["investment"]
+
+            def parse_invest_record(self, line: str) -> Optional[InvestStatementLine]:
+                return InvestStatementLine(
+                    "1",
+                    datetime(2026, 1, 1),
+                    trntype="INVBANKTRAN",
+                    trntype_detailed="INT",
+                    amount=Decimal("1"),
+                )
+
+        statement = InvestParser().parse()
+        self.assertEqual(len(statement.invest_lines), 1)
+        self.assertFalse(statement.lines)
 
 
 class AmountParserTest(TestCase):

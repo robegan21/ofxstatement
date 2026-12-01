@@ -5,7 +5,7 @@ import re
 from decimal import Decimal, Decimal as D
 from datetime import datetime
 
-from ofxstatement.statement import Statement, StatementLine
+from ofxstatement.statement import Statement, StatementLine, InvestStatementLine
 
 LT = TypeVar("LT")
 
@@ -48,6 +48,11 @@ class StatementParser(AbstractStatementParser, Generic[LT]):
             if stmt_line:
                 stmt_line.assert_valid()
                 self.statement.lines.append(stmt_line)
+            else:
+                invest_line = self.parse_invest_record(line)
+                if invest_line:
+                    invest_line.assert_valid()
+                    self.statement.invest_lines.append(invest_line)
         return self.statement
 
     def split_records(self) -> Iterable[LT]:  # pragma: no cover
@@ -56,7 +61,11 @@ class StatementParser(AbstractStatementParser, Generic[LT]):
 
     def parse_record(self, line: LT) -> Optional[StatementLine]:  # pragma: no cover
         """Parse given transaction line and return StatementLine object"""
-        raise NotImplementedError
+        return None
+
+    def parse_invest_record(self, line: LT) -> Optional[InvestStatementLine]:
+        """Parse an investment record, or return None for an unhandled record."""
+        return None
 
     def parse_value(self, value: Optional[str], field: str) -> Any:
         tp = StatementLine.__annotations__.get(field)

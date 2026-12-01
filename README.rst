@@ -389,3 +389,14 @@ concatenation. The unique helper distinguishes otherwise identical records
 within a supplied set, but ordering and overlapping exports still require a
 bank-specific policy. Plan an explicit migration before changing an existing
 plugin's ID version. ``convert --strict`` rejects duplicate FITIDs in an export.
+
+Investment parser hooks
+=======================
+
+``StatementParser.parse_record`` continues to return a bank ``StatementLine``.
+Investment plugins can implement ``parse_invest_record`` to return an
+``InvestStatementLine`` while reusing the generic ``parse`` loop. A record is
+offered to the investment hook when the bank hook returns ``None``. Both hooks
+default to ``None``; records unhandled by both are skipped. Parsed lines are
+validated and placed in their respective ``lines`` or ``invest_lines`` lists.
+Existing plugins overriding ``parse`` continue to control their own parsing.

@@ -18,6 +18,8 @@ Changes
   and exact bank reconciliation without tightening legacy plugin requirements.
 - Add opt-in transaction ID ``version=2`` with structured fields and payee /
   reference information. Preserve existing FITIDs and suffixes by default (#88).
+- Reuse PR #263's separate investment parser hook and wire it into the generic
+  parse loop as requested in the maintainer's review.
 
 
 0.9.3 (2025-09-10)
