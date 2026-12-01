@@ -132,7 +132,9 @@ class OfxWriter(object):
 
         tb.start("LEDGERBAL", {})
         self.buildAmount("BALAMT", self.statement.end_balance, False)
-        self.buildDateTime("DTASOF", self.statement.end_date, False)
+        self.buildDateTime(
+            "DTASOF", self.statement.balance_date or self.statement.end_date, False
+        )
         tb.end("LEDGERBAL")
 
         tb.end("STMTRS")
@@ -224,7 +226,9 @@ class OfxWriter(object):
         tb.end("STATUS")
 
         tb.start("INVSTMTRS", {})
-        self.buildDateTime("DTASOF", self.statement.end_date, False)
+        self.buildDateTime(
+            "DTASOF", self.statement.balance_date or self.statement.end_date, False
+        )
         self.buildText("CURDEF", self.statement.currency)
         tb.start("INVACCTFROM", {})
         self.buildText("BROKERID", self.statement.broker_id, False)
@@ -245,7 +249,9 @@ class OfxWriter(object):
         tb.start("BAL", {})
         self.buildText("NAME", "TOTAL CASH")
         self.buildAmount("VALUE", self.statement.end_balance, False)
-        self.buildDateTime("DTASOF", self.statement.end_date, False)
+        self.buildDateTime(
+            "DTASOF", self.statement.balance_date or self.statement.end_date, False
+        )
         tb.end("BAL")
         tb.end("INVBAL")
 

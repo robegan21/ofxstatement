@@ -192,6 +192,23 @@ def prettyPrint(xmlstr: str) -> str:
 
 
 class OfxInvestLinesWriterTest(TestCase):
+    def test_investment_balance_date_is_independent_of_period(self) -> None:
+        statement = Statement()
+        statement.end_date = datetime(2026, 2, 1)
+        statement.balance_date = datetime(2026, 2, 5)
+        statement.invest_lines.append(
+            InvestStatementLine(
+                "1",
+                datetime(2026, 1, 31),
+                trntype="INVBANKTRAN",
+                trntype_detailed="INT",
+                amount=Decimal("1"),
+            )
+        )
+        xml = ofx.OfxWriter(statement).toxml()
+        self.assertIn("<DTEND>20260201</DTEND>", xml)
+        self.assertEqual(xml.count("<DTASOF>20260205000000</DTASOF>"), 2)
+
     def test_cusip_does_not_imply_debt(self) -> None:
         statement = Statement("bank", "account", "USD")
         line = InvestStatementLine(

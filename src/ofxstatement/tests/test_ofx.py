@@ -97,6 +97,17 @@ def prettyPrint(xmlstr: str) -> str:
 
 
 class OfxWriterTest(TestCase):
+    def test_balance_date_is_independent_of_statement_period(self) -> None:
+        statement = Statement()
+        statement.end_date = datetime(2026, 2, 1)
+        statement.balance_date = datetime(2026, 2, 5)
+        statement.lines.append(
+            StatementLine("1", datetime(2026, 1, 31), amount=Decimal("1"))
+        )
+        xml = ofx.OfxWriter(statement).toxml()
+        self.assertIn("<DTEND>20260201</DTEND>", xml)
+        self.assertIn("<DTASOF>20260205000000</DTASOF>", xml)
+
     def test_rejects_nonfinite_amounts(self) -> None:
         for amount in ["NaN", "sNaN", "Infinity", "-Infinity"]:
             with self.subTest(amount=amount), self.assertRaises(ValidationError):

@@ -22,6 +22,8 @@ Changes
   parse loop as requested in the maintainer's review.
 - Adapt PR #377's security serialization using explicit plugin-supplied ID and
   asset types, including required debt metadata, without guessing CUSIPs.
+- Allow plugins to supply a separate ``balance_date`` for ``DTASOF`` while
+  preserving existing period dates and legacy fallback behavior (#102, #103).
 
 
 0.9.3 (2025-09-10)

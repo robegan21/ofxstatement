@@ -415,3 +415,18 @@ For debt securities, also set ``security_type="DEBT"``, ``par_value`` as a
 ``DEBTINFO`` fields. Use consistent metadata for every transaction referring to
 the same security. Positional constructor arguments and legacy stock output
 remain compatible; the new constructor options are keyword-only.
+
+Statement and balance dates
+===========================
+
+Plugins should supply the bank's actual statement period and balance date.
+``Statement.end_date`` is written to ``DTEND``. ``Statement.balance_date`` is
+written to balance ``DTASOF`` fields; when it is unset, the historical fallback
+to ``end_date`` is preserved. This allows a balance supplied as of a later date
+without changing the exported transaction period.
+
+``recalculate_balance`` remains a fallback for exports without balance metadata.
+Its legacy ``end_date`` is the latest transaction time, which is not necessarily
+the bank's exclusive statement-period boundary. The core cannot infer whether
+an export's date is inclusive, exclusive, or the balance-as-of date. Plugins
+should set those dates explicitly rather than applying a blanket one-day shift.

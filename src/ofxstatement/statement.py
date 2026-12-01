@@ -104,6 +104,8 @@ class Statement(Printable):
 
     end_balance: Optional[D] = None
     end_date: Optional[datetime] = None
+    # Actual as-of time of end_balance, if different from the statement period.
+    balance_date: Optional[datetime] = None
 
     def __init__(
         self,
@@ -643,6 +645,10 @@ def recalculate_balance(stmt: Statement) -> None:
 
     This function can be used in statement parsers when balance information is
     not available in source statement.
+
+    For compatibility, end_date remains the latest transaction time, not an
+    inferred exclusive period boundary. Plugins with actual period/balance
+    dates should set end_date and balance_date from their bank's export.
     """
 
     total_amount = sum([sl.amount for sl in stmt.lines if sl.amount is not None], D(0))
