@@ -14,6 +14,29 @@ from ofxstatement import tool, statement, configuration, parser, exceptions
 
 
 class ToolTests(unittest.TestCase):
+    def test_convert_strict_is_opt_in_and_preserves_existing_output(self) -> None:
+        destination = os.path.join(self.tmpdir, "output.ofx")
+        args = mock.Mock(
+            type="test",
+            input="input.csv",
+            output=destination,
+            pretty=False,
+            strict=False,
+        )
+        sample_plugin = mock.Mock()
+        sample_plugin.get_parser.return_value.parse.return_value = statement.Statement()
+        with (
+            mock.patch("ofxstatement.configuration.read", return_value=None),
+            mock.patch("ofxstatement.plugin.get_plugin", return_value=sample_plugin),
+        ):
+            self.assertEqual(tool.convert(args), 0)
+            with open(destination) as source:
+                previous = source.read()
+            args.strict = True
+            self.assertEqual(tool.convert(args), 2)
+        with open(destination) as source:
+            self.assertEqual(source.read(), previous)
+
     def test_convert_handles_validation_failure_inside_parser(self) -> None:
         sample_plugin = mock.Mock()
         sample_plugin.get_parser.return_value.parse.side_effect = (

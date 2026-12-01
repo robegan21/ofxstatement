@@ -14,6 +14,7 @@ from importlib.metadata import version
 
 
 from ofxstatement import ui, configuration, plugin, ofx, exceptions
+from ofxstatement.statement import validate_statement
 from typing import Optional, TextIO, Generator
 
 log = logging.getLogger(__name__)
@@ -112,6 +113,11 @@ def make_args_parser() -> argparse.ArgumentParser:
         help="produce pretty xml with nested tags properly indented.",
     )
     parser_convert.add_argument("input", help="input file to process")
+    parser_convert.add_argument(
+        "--strict",
+        action="store_true",
+        help="require complete transactions, unique FITIDs and exact bank balances",
+    )
     parser_convert.add_argument(
         "output",
         help=(
@@ -225,6 +231,8 @@ def convert(args: argparse.Namespace) -> int:
     # Validate the statement
     try:
         statement.assert_valid()
+        if getattr(args, "strict", False) is True:
+            validate_statement(statement)
     except AssertionError as e:
         message = e.message if isinstance(e, exceptions.ValidationError) else str(e)
         log.error("Statement validation error: %s", message)

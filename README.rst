@@ -79,6 +79,21 @@ After installation, the usage is simple::
 The resulting ``statement.ofx`` is then ready to be imported into a personal
 accounting system.
 
+For stricter checks before importing, use::
+
+  $ ofxstatement convert --strict -t <plugin> bank_statement.csv statement.ofx
+
+Strict mode requires account/currency metadata, statement dates, transaction
+dates and bank amounts, unique transaction FITIDs, and exact reconciliation when
+bank opening and closing balances are available. It may reject older plugins
+that omit metadata or supply only check/reference numbers. Normal conversion
+retains those plugins' existing validation rules. Neither mode can verify a
+plugin's interpretation of its bank's number format or statement period.
+
+Output files are replaced atomically with owner-only permissions on POSIX.
+Failed conversions preserve existing output. Input and output must name
+different files; output symlinks are rejected. Use ``-`` for standard output.
+
 Known Plugins
 =============
 

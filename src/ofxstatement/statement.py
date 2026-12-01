@@ -1,11 +1,12 @@
 """Statement model"""
 
-from typing import List, Optional
+from typing import List, Optional, Union
 from datetime import datetime
 from decimal import Decimal as D
 from hashlib import sha1
 from pprint import pformat
 from math import isclose
+from itertools import chain
 
 from ofxstatement import exceptions
 
@@ -477,6 +478,47 @@ class BankAccount(Printable):
         if not (self.acct_type in ACCOUNT_TYPE):
             raise exceptions.ValidationError(
                 "acct_type must be one of %s" % ACCOUNT_TYPE, self
+            )
+
+
+def validate_statement(stmt: Statement) -> None:
+    """Opt into complete records, unique FITIDs and exact bank reconciliation.
+
+    Keep this separate from assert_valid(): historical plugins may omit some
+    metadata, use check/reference numbers instead of FITIDs, or rely on the
+    legacy floating-point balance tolerance.
+    """
+    for field in ("account_id", "currency", "start_date", "end_date"):
+        if not getattr(stmt, field):
+            raise exceptions.ValidationError("Missing statement %s" % field, stmt)
+
+    seen = set()
+    for line in chain[Union[StatementLine, InvestStatementLine]](
+        stmt.lines, stmt.invest_lines
+    ):
+        line.assert_valid()
+        if not line.id:
+            raise exceptions.ValidationError("Missing transaction FITID", line)
+        if line.id in seen:
+            raise exceptions.ValidationError("Duplicate transaction FITID", line)
+        seen.add(line.id)
+        if not isinstance(line.date, datetime):
+            raise exceptions.ValidationError(
+                "Missing or invalid transaction date", line
+            )
+        if isinstance(line, StatementLine) and line.amount is None:
+            raise exceptions.ValidationError("Missing transaction amount", line)
+
+    if stmt.lines and stmt.start_balance is not None and stmt.end_balance is not None:
+        # Decimal(str(...)) also supports legacy plugins providing finite floats
+        # without introducing new binary rounding error during summation.
+        amounts = [D(str(line.amount)) for line in stmt.lines]
+        balances = [D(str(stmt.start_balance)), D(str(stmt.end_balance))]
+        if not all(value.is_finite() for value in amounts + balances):
+            raise exceptions.ValidationError("Non-finite balance or amount", stmt)
+        if balances[0] + sum(amounts, D(0)) != balances[1]:
+            raise exceptions.ValidationError(
+                "Exact balance reconciliation failed", stmt
             )
 
 

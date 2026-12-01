@@ -11,6 +11,52 @@ from ofxstatement.exceptions import ValidationError
 
 
 class StatementTests(unittest.TestCase):
+    def strict_statement(self) -> statement.Statement:
+        stmt = statement.Statement("bank", "account", "USD")
+        stmt.start_date = stmt.end_date = datetime(2026, 1, 1)
+        stmt.lines = [
+            statement.StatementLine("1", stmt.start_date, amount=Decimal("1"))
+        ]
+        return stmt
+
+    def test_strict_validation_detects_incomplete_records_and_duplicates(self) -> None:
+        stmt = self.strict_statement()
+        statement.validate_statement(stmt)
+        stmt.lines.append(
+            statement.StatementLine("1", stmt.start_date, amount=Decimal("2"))
+        )
+        with self.assertRaisesRegex(ValidationError, "Duplicate"):
+            statement.validate_statement(stmt)
+        stmt.lines.pop()
+        stmt.lines[0].date = None
+        with self.assertRaisesRegex(ValidationError, "date"):
+            statement.validate_statement(stmt)
+        stmt.lines[0].date = stmt.start_date
+        stmt.lines[0].amount = None
+        with self.assertRaisesRegex(ValidationError, "amount"):
+            statement.validate_statement(stmt)
+
+    def test_strict_validation_requires_fitid_not_only_check_number(self) -> None:
+        stmt = self.strict_statement()
+        stmt.lines[0].id = None
+        stmt.lines[0].check_no = "check"
+        stmt.lines[0].assert_valid()  # Legacy plugins retain their existing contract.
+        with self.assertRaisesRegex(ValidationError, "FITID"):
+            statement.validate_statement(stmt)
+
+    def test_strict_balance_reconciliation_does_not_allow_large_relative_error(
+        self,
+    ) -> None:
+        stmt = self.strict_statement()
+        stmt.lines[0].amount = Decimal("0")
+        stmt.start_balance = Decimal("100000000")
+        stmt.end_balance = Decimal("100000000.01")
+        stmt.assert_valid()  # Preserve the old tolerance outside strict mode.
+        with self.assertRaisesRegex(ValidationError, "Exact balance"):
+            statement.validate_statement(stmt)
+        stmt.end_balance = stmt.start_balance
+        statement.validate_statement(stmt)
+
     def test_validation_errors_remain_assertion_errors(self) -> None:
         account = statement.BankAccount("bank", "account", "invalid")
         with self.assertRaises(ValidationError) as error:

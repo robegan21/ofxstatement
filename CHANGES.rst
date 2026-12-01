@@ -14,6 +14,8 @@ Changes
 - Keep field validation active under ``python -O`` while retaining compatibility
   with plugins catching ``AssertionError``. Reject non-finite OFX amounts and
   XML-invalid text, and report parser validation failures without dumping objects.
+- Add opt-in ``convert --strict`` validation for complete metadata, unique FITIDs
+  and exact bank reconciliation without tightening legacy plugin requirements.
 
 
 0.9.3 (2025-09-10)
