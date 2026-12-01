@@ -338,3 +338,26 @@ plugin project available that provides sample boilerplate and describes the
 plugin development process in detail.
 
 .. _ofxstatement-sample: https://github.com/kedder/ofxstatement-sample
+
+Parsing amounts in plugins
+==========================
+
+Plugins are responsible for their bank's number format. The existing
+``parse_decimal`` and ``parse_float`` helpers retain their historical behavior:
+they remove spaces and interpret commas as decimal points. They cannot safely
+interpret thousands separators such as the comma in the US amount ``1,234``.
+
+New or updated plugins can opt into ``parse_amount`` with explicit separators::
+
+    def parse_decimal(self, value):
+        return self.parse_amount(
+            value, decimal_separator=".", thousands_separator=","
+        )
+
+This example parses ``1,234.56`` as ``Decimal("1234.56")`` and is also used by
+``CsvStatementParser`` when mapping an amount column. For ``1.234,56``, use
+``decimal_separator=","`` and ``thousands_separator="."``. The default accepts
+ungrouped dot-decimal numbers and rejects ambiguous commas. Grouping uses
+three-digit groups; currency symbols, parentheses, and other bank-specific
+conventions remain the plugin's responsibility. No process-wide locale is
+changed, and existing plugin overrides continue to work.

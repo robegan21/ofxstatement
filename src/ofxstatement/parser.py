@@ -1,6 +1,7 @@
 from typing import Dict, Optional, Any, Iterable, List, TextIO, TypeVar, Generic
 from abc import abstractmethod
 import csv
+import re
 from decimal import Decimal, Decimal as D
 from datetime import datetime
 
@@ -77,8 +78,50 @@ class StatementParser(AbstractStatementParser, Generic[LT]):
         return self.parse_decimal(value)
 
     def parse_decimal(self, value: str) -> D:
-        # some plugins pass localised numbers, clean them up
+        # Legacy behavior: plugins relying on decimal commas must keep working.
+        # New plugins should use parse_amount with their bank's explicit format.
         return D(value.replace(",", ".").replace(" ", ""))
+
+    def parse_amount(
+        self,
+        value: str,
+        *,
+        decimal_separator: str = ".",
+        thousands_separator: Optional[str] = None,
+    ) -> D:
+        """Parse a finite fixed-point amount in an explicitly chosen format.
+
+        Grouping, when enabled, uses groups of three digits. Currency symbols,
+        accounting parentheses and other bank-specific conventions belong in
+        the plugin. This helper never changes the process-wide locale.
+        """
+        if (
+            len(decimal_separator) != 1
+            or decimal_separator.isdigit()
+            or decimal_separator.isspace()
+            or decimal_separator in "+-"
+        ):
+            raise ValueError("Invalid decimal separator")
+        if thousands_separator is not None and (
+            len(thousands_separator) != 1
+            or thousands_separator.isdigit()
+            or thousands_separator in "+-"
+            or thousands_separator == decimal_separator
+        ):
+            raise ValueError("Invalid thousands separator")
+
+        integer = r"[0-9]+"
+        if thousands_separator is not None:
+            group = re.escape(thousands_separator)
+            integer = rf"(?:{integer}|[0-9]{{1,3}}(?:{group}[0-9]{{3}})+)"
+        decimal = re.escape(decimal_separator)
+        pattern = rf"[+-]?(?:{integer}(?:{decimal}[0-9]*)?|{decimal}[0-9]+)"
+        value = value.strip()
+        if re.fullmatch(pattern, value) is None:
+            raise ValueError("Amount does not match the specified number format")
+        if thousands_separator is not None:
+            value = value.replace(thousands_separator, "")
+        return D(value.replace(decimal_separator, "."))
 
 
 class CsvStatementParser(StatementParser[List[str]]):

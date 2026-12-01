@@ -8,6 +8,8 @@ Changes
   collisions with unrelated installed applications.
 - Write OFX output atomically with private permissions, preserve existing files
   on errors, and reject output symlinks and input/output file aliases.
+- Add an opt-in ``parse_amount`` helper with explicit number separators and
+  grouping validation (#67). Existing decimal parsing remains compatible.
 
 
 0.9.3 (2025-09-10)
