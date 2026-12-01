@@ -1,4 +1,8 @@
 import unittest
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
 from unittest import mock
 
 
@@ -8,6 +12,23 @@ from ofxstatement import plugin
 
 
 class PluginTest(unittest.TestCase):
+    def test_plugins_can_live_in_a_separate_namespace_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            portion = Path(directory) / "ofxstatement" / "plugins"
+            portion.mkdir(parents=True)
+            (portion / "namespace_probe.py").write_text("VALUE = 'separate plugin'\n")
+            source = str(Path(__file__).resolve().parents[2])
+            code = (
+                "import sys; sys.path[:0] = sys.argv[1:]; "
+                "from ofxstatement.plugins.namespace_probe import VALUE; "
+                "sys.exit(0 if VALUE == 'separate plugin' else 1)"
+            )
+            subprocess.run(
+                [sys.executable, "-S", "-c", code, source, directory],
+                check=True,
+                capture_output=True,
+            )
+
     def test_get_plugin(self) -> None:
         class SamplePlugin(plugin.Plugin):
             def get_parser(self):

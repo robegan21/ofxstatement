@@ -80,3 +80,7 @@ jobs:
       run: |
         pip install ofxstatement-lithuanian
         ofxstatement list-plugins | grep swedbank
+    - name: Check editable core with installed namespace plugins
+      run: |
+        pip install --no-deps -e .
+        ofxstatement list-plugins | grep swedbank

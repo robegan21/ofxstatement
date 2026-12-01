@@ -24,6 +24,8 @@ Changes
   asset types, including required debt metadata, without guessing CUSIPs.
 - Allow plugins to supply a separate ``balance_date`` for ``DTASOF`` while
   preserving existing period dates and legacy fallback behavior (#102, #103).
+- Restore namespace registration for editable core installations alongside
+  legacy namespace plugins (#330), using standard-library namespace extension.
 
 
 0.9.3 (2025-09-10)

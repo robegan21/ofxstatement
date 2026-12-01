@@ -343,6 +343,14 @@ And finally run the test suite::
 
 When satisfied, you may create a pull request.
 
+The core retains namespace registration for existing plugins that use
+``ofxstatement.plugins`` and setuptools namespace bootstrap files. This is
+required for editable core installations to coexist with those plugins.
+Namespace extension uses ``pkgutil`` from the standard library; no runtime
+``pkg_resources`` dependency is needed. New plugins can follow the sample
+plugin's separate top-level package and register an ``ofxstatement`` entry point
+without sharing Python package directories.
+
 Writing your own Plugin
 =======================
 
