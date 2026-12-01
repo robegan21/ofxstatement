@@ -1,5 +1,6 @@
 from unittest import TestCase
 import xml.dom.minidom
+from xml.etree import ElementTree as ET
 from decimal import Decimal
 
 from datetime import datetime
@@ -30,6 +31,130 @@ NEWFILEUID:NONE
             <LANGUAGE>ENG</LANGUAGE>
         </SONRS>
     </SIGNONMSGSRSV1>
+    <INVSTMTMSGSRSV1>
+        <INVSTMTTRNRS>
+            <TRNUID>0</TRNUID>
+            <STATUS>
+                <CODE>0</CODE>
+                <SEVERITY>INFO</SEVERITY>
+            </STATUS>
+            <INVSTMTRS>
+                <DTASOF>20210501000000</DTASOF>
+                <CURDEF>LTL</CURDEF>
+                <INVACCTFROM>
+                    <BROKERID>BROKERID</BROKERID>
+                    <ACCTID>ACCID</ACCTID>
+                </INVACCTFROM>
+                <INVTRANLIST>
+                    <DTSTART/>
+                    <DTEND>20210501</DTEND>
+                    <BUYSTOCK>
+                        <INVBUY>
+                            <INVTRAN>
+                                <FITID>3</FITID>
+                                <DTTRADE>20210101</DTTRADE>
+                                <MEMO>Sample 3</MEMO>
+                            </INVTRAN>
+                            <SECID>
+                                <UNIQUEID>AAPL</UNIQUEID>
+                                <UNIQUEIDTYPE>TICKER</UNIQUEIDTYPE>
+                            </SECID>
+                            <UNITS>3.00000</UNITS>
+                            <UNITPRICE>138.28000</UNITPRICE>
+                            <FEES>1.24000</FEES>
+                            <TOTAL>-416.08</TOTAL>
+                            <SUBACCTSEC>OTHER</SUBACCTSEC>
+                            <SUBACCTFUND>OTHER</SUBACCTFUND>
+                        </INVBUY>
+                        <BUYTYPE>BUY</BUYTYPE>
+                    </BUYSTOCK>
+                    <SELLSTOCK>
+                        <INVSELL>
+                            <INVTRAN>
+                                <FITID>4</FITID>
+                                <DTTRADE>20210101</DTTRADE>
+                                <MEMO>Sample 4</MEMO>
+                            </INVTRAN>
+                            <SECID>
+                                <UNIQUEID>MSFT</UNIQUEID>
+                                <UNIQUEIDTYPE>TICKER</UNIQUEIDTYPE>
+                            </SECID>
+                            <UNITS>-5.00000</UNITS>
+                            <UNITPRICE>225.63000</UNITPRICE>
+                            <FEES>0.28000</FEES>
+                            <TOTAL>1127.87</TOTAL>
+                            <SUBACCTSEC>OTHER</SUBACCTSEC>
+                            <SUBACCTFUND>OTHER</SUBACCTFUND>
+                        </INVSELL>
+                        <SELLTYPE>SELL</SELLTYPE>
+                    </SELLSTOCK>
+                    <INCOME>
+                        <INVTRAN>
+                            <FITID>5</FITID>
+                            <DTTRADE>20210101</DTTRADE>
+                            <MEMO>Sample 5</MEMO>
+                        </INVTRAN>
+                        <SECID>
+                            <UNIQUEID>MSFT</UNIQUEID>
+                            <UNIQUEIDTYPE>TICKER</UNIQUEIDTYPE>
+                        </SECID>
+                        <INCOMETYPE>DIV</INCOMETYPE>
+                        <TOTAL>0.79</TOTAL>
+                        <SUBACCTSEC>OTHER</SUBACCTSEC>
+                        <SUBACCTFUND>OTHER</SUBACCTFUND>
+                        <WITHHOLDING>0.50000</WITHHOLDING>
+                    </INCOME>
+                    <INVBANKTRAN>
+                        <STMTTRN>
+                            <TRNTYPE>INT</TRNTYPE>
+                            <DTPOSTED>20210102</DTPOSTED>
+                            <TRNAMT>0.45</TRNAMT>
+                            <FITID>6</FITID>
+                            <MEMO>Bank Interest</MEMO>
+                        </STMTTRN>
+                        <SUBACCTFUND>OTHER</SUBACCTFUND>
+                    </INVBANKTRAN>
+                    <TRANSFER>
+                        <INVTRAN>
+                            <FITID>7</FITID>
+                            <DTTRADE>20210103</DTTRADE>
+                            <MEMO>Journaled Shares</MEMO>
+                        </INVTRAN>
+                        <SECID>
+                            <UNIQUEID>MSFT</UNIQUEID>
+                            <UNIQUEIDTYPE>TICKER</UNIQUEIDTYPE>
+                        </SECID>
+                        <SUBACCTSEC>OTHER</SUBACCTSEC>
+                        <UNITS>4.00000</UNITS>
+                        <TFERACTION>IN</TFERACTION>
+                        <UNITPRICE>225.63000</UNITPRICE>
+                    </TRANSFER>
+                    <INVEXPENSE>
+                        <INVTRAN>
+                            <FITID>8</FITID>
+                            <DTTRADE>20250101</DTTRADE>
+                            <MEMO>NRA Tax Adj</MEMO>
+                        </INVTRAN>
+                        <SECID>
+                            <UNIQUEID>AAPL</UNIQUEID>
+                            <UNIQUEIDTYPE>TICKER</UNIQUEIDTYPE>
+                        </SECID>
+                        <TOTAL>-0.29</TOTAL>
+                        <SUBACCTSEC>OTHER</SUBACCTSEC>
+                        <SUBACCTFUND>OTHER</SUBACCTFUND>
+                    </INVEXPENSE>
+                </INVTRANLIST>
+                <INVBAL>
+                    <AVAILCASH/>
+                    <BAL>
+                        <NAME>TOTAL CASH</NAME>
+                        <VALUE/>
+                        <DTASOF>20210501000000</DTASOF>
+                    </BAL>
+                </INVBAL>
+            </INVSTMTRS>
+        </INVSTMTTRNRS>
+    </INVSTMTMSGSRSV1>
     <SECLISTMSGSRSV1>
         <SECLIST>
             <STOCKINFO>
@@ -54,130 +179,6 @@ NEWFILEUID:NONE
             </STOCKINFO>
         </SECLIST>
     </SECLISTMSGSRSV1>
-    <INVSTMTMSGSRSV1>
-        <INVSTMTTRNRS>
-            <TRNUID>0</TRNUID>
-            <STATUS>
-                <CODE>0</CODE>
-                <SEVERITY>INFO</SEVERITY>
-            </STATUS>
-            <INVSTMTRS>
-                <DTASOF>20210501000000</DTASOF>
-                <CURDEF>LTL</CURDEF>
-                <INVACCTFROM>
-                    <BROKERID>BROKERID</BROKERID>
-                    <ACCTID>ACCID</ACCTID>
-                </INVACCTFROM>
-                <INVTRANLIST>
-                    <DTSTART/>
-                    <DTEND>20210501</DTEND>
-                    <BUYSTOCK>
-                        <BUYTYPE>BUY</BUYTYPE>
-                        <INVBUY>
-                            <INVTRAN>
-                                <FITID>3</FITID>
-                                <DTTRADE>20210101</DTTRADE>
-                                <MEMO>Sample 3</MEMO>
-                            </INVTRAN>
-                            <SECID>
-                                <UNIQUEID>AAPL</UNIQUEID>
-                                <UNIQUEIDTYPE>TICKER</UNIQUEIDTYPE>
-                            </SECID>
-                            <SUBACCTSEC>OTHER</SUBACCTSEC>
-                            <SUBACCTFUND>OTHER</SUBACCTFUND>
-                            <FEES>1.24000</FEES>
-                            <UNITPRICE>138.28000</UNITPRICE>
-                            <UNITS>3.00000</UNITS>
-                            <TOTAL>-416.08</TOTAL>
-                        </INVBUY>
-                    </BUYSTOCK>
-                    <SELLSTOCK>
-                        <SELLTYPE>SELL</SELLTYPE>
-                        <INVSELL>
-                            <INVTRAN>
-                                <FITID>4</FITID>
-                                <DTTRADE>20210101</DTTRADE>
-                                <MEMO>Sample 4</MEMO>
-                            </INVTRAN>
-                            <SECID>
-                                <UNIQUEID>MSFT</UNIQUEID>
-                                <UNIQUEIDTYPE>TICKER</UNIQUEIDTYPE>
-                            </SECID>
-                            <SUBACCTSEC>OTHER</SUBACCTSEC>
-                            <SUBACCTFUND>OTHER</SUBACCTFUND>
-                            <FEES>0.28000</FEES>
-                            <UNITPRICE>225.63000</UNITPRICE>
-                            <UNITS>-5.00000</UNITS>
-                            <TOTAL>1127.87</TOTAL>
-                        </INVSELL>
-                    </SELLSTOCK>
-                    <INCOME>
-                        <INCOMETYPE>DIV</INCOMETYPE>
-                        <INVTRAN>
-                            <FITID>5</FITID>
-                            <DTTRADE>20210101</DTTRADE>
-                            <MEMO>Sample 5</MEMO>
-                        </INVTRAN>
-                        <SECID>
-                            <UNIQUEID>MSFT</UNIQUEID>
-                            <UNIQUEIDTYPE>TICKER</UNIQUEIDTYPE>
-                        </SECID>
-                        <SUBACCTSEC>OTHER</SUBACCTSEC>
-                        <SUBACCTFUND>OTHER</SUBACCTFUND>
-                        <WITHHOLDING>0.50000</WITHHOLDING>
-                        <TOTAL>0.79</TOTAL>
-                    </INCOME>
-                    <INVBANKTRAN>
-                        <STMTTRN>
-                            <TRNTYPE>INT</TRNTYPE>
-                            <DTPOSTED>20210102</DTPOSTED>
-                            <TRNAMT>0.45</TRNAMT>
-                            <FITID>6</FITID>
-                            <MEMO>Bank Interest</MEMO>
-                        </STMTTRN>
-                        <SUBACCTFUND>OTHER</SUBACCTFUND>
-                    </INVBANKTRAN>
-                    <TRANSFER>
-                        <TFERACTION>IN</TFERACTION>
-                        <INVTRAN>
-                            <FITID>7</FITID>
-                            <DTTRADE>20210103</DTTRADE>
-                            <MEMO>Journaled Shares</MEMO>
-                        </INVTRAN>
-                        <SECID>
-                            <UNIQUEID>MSFT</UNIQUEID>
-                            <UNIQUEIDTYPE>TICKER</UNIQUEIDTYPE>
-                        </SECID>
-                        <SUBACCTSEC>OTHER</SUBACCTSEC>
-                        <UNITPRICE>225.63000</UNITPRICE>
-                        <UNITS>4.00000</UNITS>
-                    </TRANSFER>
-                    <INVEXPENSE>
-                        <INVTRAN>
-                            <FITID>8</FITID>
-                            <DTTRADE>20250101</DTTRADE>
-                            <MEMO>NRA Tax Adj</MEMO>
-                        </INVTRAN>
-                        <SECID>
-                            <UNIQUEID>AAPL</UNIQUEID>
-                            <UNIQUEIDTYPE>TICKER</UNIQUEIDTYPE>
-                        </SECID>
-                        <SUBACCTSEC>OTHER</SUBACCTSEC>
-                        <SUBACCTFUND>OTHER</SUBACCTFUND>
-                        <TOTAL>-0.29</TOTAL>
-                    </INVEXPENSE>
-                </INVTRANLIST>
-                <INVBAL>
-                    <AVAILCASH/>
-                    <BAL>
-                        <NAME>TOTAL CASH</NAME>
-                        <VALUE/>
-                        <DTASOF>20210501000000</DTASOF>
-                    </BAL>
-                </INVBAL>
-            </INVSTMTRS>
-        </INVSTMTTRNRS>
-    </INVSTMTMSGSRSV1>
 </OFX>
 """
 
@@ -192,6 +193,86 @@ def prettyPrint(xmlstr: str) -> str:
 
 
 class OfxInvestLinesWriterTest(TestCase):
+    def test_investment_elements_follow_ofx_order(self) -> None:
+        # OFX 1.6 DTD: INVBUY/INVSELL precede BUYTYPE/SELLTYPE;
+        # units and price precede fees, total and subaccounts.
+        for kind, detail, tags, inner in [
+            ("BUYSTOCK", "BUY", ["INVBUY", "BUYTYPE"], "INVBUY"),
+            ("BUYMF", "BUY", ["INVBUY", "BUYTYPE"], "INVBUY"),
+            ("SELLSTOCK", "SELL", ["INVSELL", "SELLTYPE"], "INVSELL"),
+            ("SELLMF", "SELL", ["INVSELL", "SELLTYPE"], "INVSELL"),
+            ("BUYDEBT", None, ["INVBUY"], "INVBUY"),
+            ("SELLDEBT", None, ["INVSELL"], "INVSELL"),
+            (
+                "INCOME",
+                "DIV",
+                [
+                    "INVTRAN",
+                    "SECID",
+                    "INCOMETYPE",
+                    "TOTAL",
+                    "SUBACCTSEC",
+                    "SUBACCTFUND",
+                    "WITHHOLDING",
+                ],
+                None,
+            ),
+            (
+                "INVEXPENSE",
+                None,
+                ["INVTRAN", "SECID", "TOTAL", "SUBACCTSEC", "SUBACCTFUND"],
+                None,
+            ),
+            (
+                "TRANSFER",
+                "IN",
+                ["INVTRAN", "SECID", "SUBACCTSEC", "UNITS", "TFERACTION", "UNITPRICE"],
+                None,
+            ),
+        ]:
+            with self.subTest(kind=kind):
+                statement = Statement("bank", "account", "USD")
+                line = InvestStatementLine(
+                    "stable-id",
+                    datetime(2026, 1, 1),
+                    trntype=kind,
+                    trntype_detailed=detail,
+                    security_id="SYNTH",
+                    amount=None if kind == "TRANSFER" else Decimal("10"),
+                )
+                if inner or kind == "TRANSFER":
+                    line.units, line.unit_price = Decimal("1"), Decimal("10")
+                if inner or kind == "INCOME":
+                    line.fees = Decimal("0.25")
+                statement.invest_lines.append(line)
+                root = ET.fromstring(
+                    ofx.OfxWriter(statement).toxml().split("\r\n\r\n", 1)[1]
+                )
+                transaction = root.find(".//INVTRANLIST/" + kind)
+                assert transaction is not None
+                self.assertEqual([child.tag for child in transaction], tags)
+                if inner:
+                    envelope = transaction.find(inner)
+                    assert envelope is not None
+                    self.assertEqual(
+                        [child.tag for child in envelope],
+                        [
+                            "INVTRAN",
+                            "SECID",
+                            "UNITS",
+                            "UNITPRICE",
+                            "FEES",
+                            "TOTAL",
+                            "SUBACCTSEC",
+                            "SUBACCTFUND",
+                        ],
+                    )
+                self.assertEqual(root.findtext(".//FITID"), "stable-id")
+                self.assertEqual(
+                    [child.tag for child in root],
+                    ["SIGNONMSGSRSV1", "INVSTMTMSGSRSV1", "SECLISTMSGSRSV1"],
+                )
+
     def test_investment_balance_date_is_independent_of_period(self) -> None:
         statement = Statement()
         statement.end_date = datetime(2026, 2, 1)

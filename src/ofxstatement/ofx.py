@@ -173,49 +173,6 @@ class OfxWriter(object):
 
     def buildInvestTransactionList(self) -> None:
         tb = self.tb
-        tb.start("SECLISTMSGSRSV1", {})
-        tb.start("SECLIST", {})
-
-        # Preserve first-seen order, distinguishing explicit identifier types.
-        securities: Dict[Tuple[str, str], InvestStatementLine] = {}
-        for line in self.statement.invest_lines:
-            if line.security_id is None:
-                continue
-            line.assert_valid_security()
-            key = (line.security_id_type, line.security_id)
-            previous = securities.get(key)
-            if previous is not None:
-                if (previous.security_type, previous.par_value, previous.debt_type) != (
-                    line.security_type,
-                    line.par_value,
-                    line.debt_type,
-                ):
-                    raise ValidationError(
-                        "Conflicting security metadata", self.statement
-                    )
-                continue
-            securities[key] = line
-
-        for (_, security_id), line in securities.items():
-            info_tag = line.security_type + "INFO"
-            tb.start(info_tag, {})
-            tb.start("SECINFO", {})
-            tb.start("SECID", {})
-            self.buildText("UNIQUEID", security_id)
-            self.buildText("UNIQUEIDTYPE", line.security_id_type)
-            tb.end("SECID")
-            self.buildText("SECNAME", security_id)
-            if line.security_id_type == "TICKER":
-                self.buildText("TICKER", security_id)
-            tb.end("SECINFO")
-            if line.security_type == "DEBT":
-                self.buildAmount("PARVALUE", line.par_value, False)
-                self.buildText("DEBTTYPE", line.debt_type, False)
-            tb.end(info_tag)
-
-        tb.end("SECLIST")
-        tb.end("SECLISTMSGSRSV1")
-
         tb.start("INVSTMTMSGSRSV1", {})
         tb.start("INVSTMTTRNRS", {})
 
@@ -259,6 +216,49 @@ class OfxWriter(object):
         tb.end("INVSTMTTRNRS")
         tb.end("INVSTMTMSGSRSV1")
 
+        tb.start("SECLISTMSGSRSV1", {})
+        tb.start("SECLIST", {})
+
+        # Preserve first-seen order, distinguishing explicit identifier types.
+        securities: Dict[Tuple[str, str], InvestStatementLine] = {}
+        for line in self.statement.invest_lines:
+            if line.security_id is None:
+                continue
+            line.assert_valid_security()
+            key = (line.security_id_type, line.security_id)
+            previous = securities.get(key)
+            if previous is not None:
+                if (previous.security_type, previous.par_value, previous.debt_type) != (
+                    line.security_type,
+                    line.par_value,
+                    line.debt_type,
+                ):
+                    raise ValidationError(
+                        "Conflicting security metadata", self.statement
+                    )
+                continue
+            securities[key] = line
+
+        for (_, security_id), line in securities.items():
+            info_tag = line.security_type + "INFO"
+            tb.start(info_tag, {})
+            tb.start("SECINFO", {})
+            tb.start("SECID", {})
+            self.buildText("UNIQUEID", security_id)
+            self.buildText("UNIQUEIDTYPE", line.security_id_type)
+            tb.end("SECID")
+            self.buildText("SECNAME", security_id)
+            if line.security_id_type == "TICKER":
+                self.buildText("TICKER", security_id)
+            tb.end("SECINFO")
+            if line.security_type == "DEBT":
+                self.buildAmount("PARVALUE", line.par_value, False)
+                self.buildText("DEBTTYPE", line.debt_type, False)
+            tb.end(info_tag)
+
+        tb.end("SECLIST")
+        tb.end("SECLISTMSGSRSV1")
+
     def buildInvestTransaction(self, line: InvestStatementLine) -> None:
         line.assert_valid_debt_details()
         # invest transactions must always have trntype
@@ -300,9 +300,6 @@ class OfxWriter(object):
             inner_tran_type_tag_name = None
 
         tb.start(line.trntype, {})
-        if tran_type_detailed_tag_name:
-            self.buildText(tran_type_detailed_tag_name, line.trntype_detailed, False)
-
         if inner_tran_type_tag_name:
             tb.start(inner_tran_type_tag_name, {})
 
@@ -318,41 +315,50 @@ class OfxWriter(object):
         self.buildText("UNIQUEIDTYPE", line.security_id_type)
         tb.end("SECID")
 
-        self.buildText("SUBACCTSEC", "OTHER")
-        if line.trntype != "TRANSFER":
-            self.buildText("SUBACCTFUND", "OTHER")
+        if line.trntype == "INCOME":
+            self.buildText("INCOMETYPE", line.trntype_detailed, False)
 
-        if line.fees:
-            if line.trntype == "INCOME":
-                self.buildAmount(
-                    "WITHHOLDING",
-                    line.fees,
-                    False,
-                    precision=self.invest_transactions_float_precision,
-                )
-            else:
-                self.buildAmount(
-                    "FEES",
-                    line.fees,
-                    False,
-                    precision=self.invest_transactions_float_precision,
-                )
+        if line.trntype == "TRANSFER":
+            self.buildText("SUBACCTSEC", "OTHER")
 
+        self.buildAmount(
+            "UNITS", line.units, precision=self.invest_transactions_float_precision
+        )
+        if line.trntype == "TRANSFER":
+            self.buildText("TFERACTION", line.trntype_detailed, False)
         self.buildAmount(
             "UNITPRICE",
             line.unit_price,
             precision=self.invest_transactions_float_precision,
         )
-        self.buildAmount(
-            "UNITS",
-            line.units,
-            precision=self.invest_transactions_float_precision,
-        )
+
+        if line.fees and line.trntype != "INCOME":
+            self.buildAmount(
+                "FEES",
+                line.fees,
+                False,
+                precision=self.invest_transactions_float_precision,
+            )
 
         self.buildAmount("TOTAL", line.amount)
 
+        if line.trntype != "TRANSFER":
+            self.buildText("SUBACCTSEC", "OTHER")
+            self.buildText("SUBACCTFUND", "OTHER")
+        if line.fees and line.trntype == "INCOME":
+            self.buildAmount(
+                "WITHHOLDING",
+                line.fees,
+                False,
+                precision=self.invest_transactions_float_precision,
+            )
+
         if inner_tran_type_tag_name:
             tb.end(inner_tran_type_tag_name)
+            if tran_type_detailed_tag_name:
+                self.buildText(
+                    tran_type_detailed_tag_name, line.trntype_detailed, False
+                )
         if line.debt_sell_reason is not None:
             self.buildText("SELLREASON", line.debt_sell_reason)
         if line.accrued_interest is not None:
