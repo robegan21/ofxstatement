@@ -400,3 +400,18 @@ offered to the investment hook when the bank hook returns ``None``. Both hooks
 default to ``None``; records unhandled by both are skipped. Parsed lines are
 validated and placed in their respective ``lines`` or ``invest_lines`` lists.
 Existing plugins overriding ``parse`` continue to control their own parsing.
+
+Investment security metadata
+============================
+
+The default security metadata remains ``security_id_type="TICKER"`` and
+``security_type="STOCK"``. Identifier length is never used to infer its type.
+Plugins can explicitly set ``security_id_type="CUSIP"`` (or another identifier
+scheme) on ``InvestStatementLine``. Identifier scheme and asset class are
+separate: a CUSIP does not necessarily identify a bond.
+
+For debt securities, also set ``security_type="DEBT"``, ``par_value`` as a
+``Decimal``, and ``debt_type="COUPON"`` or ``"ZERO"``. These supply the required
+``DEBTINFO`` fields. Use consistent metadata for every transaction referring to
+the same security. Positional constructor arguments and legacy stock output
+remain compatible; the new constructor options are keyword-only.

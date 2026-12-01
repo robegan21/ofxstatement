@@ -20,6 +20,8 @@ Changes
   reference information. Preserve existing FITIDs and suffixes by default (#88).
 - Reuse PR #263's separate investment parser hook and wire it into the generic
   parse loop as requested in the maintainer's review.
+- Adapt PR #377's security serialization using explicit plugin-supplied ID and
+  asset types, including required debt metadata, without guessing CUSIPs.
 
 
 0.9.3 (2025-09-10)

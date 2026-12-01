@@ -1,7 +1,7 @@
 import codecs
 import re
 from math import isfinite
-from typing import Optional, Union
+from typing import Dict, Optional, Tuple, Union
 from datetime import datetime, date, time
 from decimal import Decimal
 
@@ -174,22 +174,42 @@ class OfxWriter(object):
         tb.start("SECLISTMSGSRSV1", {})
         tb.start("SECLIST", {})
 
-        # get unqiue tickers
-        for security_id in dict.fromkeys(
-            map(lambda x: x.security_id, self.statement.invest_lines)
-        ):
-            if security_id is None:
+        # Preserve first-seen order, distinguishing explicit identifier types.
+        securities: Dict[Tuple[str, str], InvestStatementLine] = {}
+        for line in self.statement.invest_lines:
+            if line.security_id is None:
                 continue
-            tb.start("STOCKINFO", {})
+            line.assert_valid_security()
+            key = (line.security_id_type, line.security_id)
+            previous = securities.get(key)
+            if previous is not None:
+                if (previous.security_type, previous.par_value, previous.debt_type) != (
+                    line.security_type,
+                    line.par_value,
+                    line.debt_type,
+                ):
+                    raise ValidationError(
+                        "Conflicting security metadata", self.statement
+                    )
+                continue
+            securities[key] = line
+
+        for (_, security_id), line in securities.items():
+            info_tag = line.security_type + "INFO"
+            tb.start(info_tag, {})
             tb.start("SECINFO", {})
             tb.start("SECID", {})
             self.buildText("UNIQUEID", security_id)
-            self.buildText("UNIQUEIDTYPE", "TICKER")
+            self.buildText("UNIQUEIDTYPE", line.security_id_type)
             tb.end("SECID")
             self.buildText("SECNAME", security_id)
-            self.buildText("TICKER", security_id)
+            if line.security_id_type == "TICKER":
+                self.buildText("TICKER", security_id)
             tb.end("SECINFO")
-            tb.end("STOCKINFO")
+            if line.security_type == "DEBT":
+                self.buildAmount("PARVALUE", line.par_value, False)
+                self.buildText("DEBTTYPE", line.debt_type, False)
+            tb.end(info_tag)
 
         tb.end("SECLIST")
         tb.end("SECLISTMSGSRSV1")
@@ -287,7 +307,7 @@ class OfxWriter(object):
 
         tb.start("SECID", {})
         self.buildText("UNIQUEID", line.security_id, False)
-        self.buildText("UNIQUEIDTYPE", "TICKER")
+        self.buildText("UNIQUEIDTYPE", line.security_id_type)
         tb.end("SECID")
 
         self.buildText("SUBACCTSEC", "OTHER")

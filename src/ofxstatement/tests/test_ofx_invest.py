@@ -6,6 +6,7 @@ from datetime import datetime
 
 from ofxstatement.statement import Statement, InvestStatementLine
 from ofxstatement import ofx
+from ofxstatement.exceptions import ValidationError
 
 SIMPLE_OFX = """
 OFXHEADER:100
@@ -191,6 +192,45 @@ def prettyPrint(xmlstr: str) -> str:
 
 
 class OfxInvestLinesWriterTest(TestCase):
+    def test_cusip_does_not_imply_debt(self) -> None:
+        statement = Statement("bank", "account", "USD")
+        line = InvestStatementLine(
+            "1",
+            datetime(2026, 1, 1),
+            trntype="BUYSTOCK",
+            trntype_detailed="BUY",
+            security_id="123456ABC",
+            amount=Decimal("-10"),
+            security_id_type="CUSIP",
+        )
+        line.units = Decimal("1")
+        line.unit_price = Decimal("10")
+        line.assert_valid()
+        statement.invest_lines.append(line)
+        xml = ofx.OfxWriter(statement).toxml()
+        self.assertIn("<STOCKINFO>", xml)
+        self.assertNotIn("<DEBTINFO>", xml)
+        self.assertIn("<UNIQUEIDTYPE>CUSIP</UNIQUEIDTYPE>", xml)
+        self.assertNotIn("<TICKER>", xml)
+
+    def test_debt_requires_metadata_and_rejects_conflicts(self) -> None:
+        statement = Statement("bank", "account", "USD")
+        first = InvestStatementLine(security_id="bond", security_type="DEBT")
+        statement.invest_lines.append(first)
+        with self.assertRaises(ValidationError):
+            ofx.OfxWriter(statement).toxml()
+        first.par_value = Decimal("1000")
+        first.debt_type = "COUPON"
+        second = InvestStatementLine(
+            security_id="bond",
+            security_type="DEBT",
+            par_value=Decimal("100"),
+            debt_type="ZERO",
+        )
+        statement.invest_lines.append(second)
+        with self.assertRaisesRegex(ValidationError, "Conflicting"):
+            ofx.OfxWriter(statement).toxml()
+
     def test_ofxWriter(self) -> None:
         # Create sample statement:
         statement = Statement("BID", "ACCID", "LTL")
@@ -275,3 +315,74 @@ class OfxInvestLinesWriterTest(TestCase):
         writer.genTime = datetime(2021, 5, 1, 0, 0, 0)
 
         assert prettyPrint(writer.toxml()) == SIMPLE_OFX.lstrip().replace("\n", "\r\n")
+
+    def test_cusip_writes_debtinfo_and_cusip_type(self) -> None:
+        statement = Statement("BID", "ACCID", "USD")
+        statement.broker_id = "BROKERID"
+        statement.end_date = datetime(2024, 1, 1)
+
+        cusip_line = InvestStatementLine(
+            "1",
+            datetime(2023, 12, 15),
+            "Bond purchase",
+            "BUYDEBT",
+            None,
+            "123456ABC",
+            Decimal("-1000"),
+            security_id_type="CUSIP",
+            security_type="DEBT",
+            par_value=Decimal("1000"),
+            debt_type="COUPON",
+        )
+        cusip_line.units = Decimal("10")
+        cusip_line.unit_price = Decimal("100")
+        cusip_line.assert_valid()
+        statement.invest_lines.append(cusip_line)
+
+        stock_line = InvestStatementLine(
+            "2",
+            datetime(2023, 12, 20),
+            "Stock purchase",
+            "BUYSTOCK",
+            "BUY",
+            "ABCDEFGHI",
+            Decimal("-200"),
+        )
+        stock_line.units = Decimal("1")
+        stock_line.unit_price = Decimal("200")
+        stock_line.assert_valid()
+        statement.invest_lines.append(stock_line)
+
+        writer = ofx.OfxWriter(statement)
+        writer.genTime = datetime(2024, 1, 1, 0, 0, 0)
+
+        _, _, payload = writer.toxml().partition("\r\n\r\n")
+        dom = xml.dom.minidom.parseString(payload)
+
+        def get_text(node, tag_name: str) -> str:
+            elems = node.getElementsByTagName(tag_name)
+            return (
+                elems[0].firstChild.nodeValue if elems and elems[0].firstChild else ""
+            )
+
+        # Security list should wrap CUSIP in DEBTINFO with UNIQUEIDTYPE CUSIP
+        debt_infos = dom.getElementsByTagName("DEBTINFO")
+        assert len(debt_infos) == 1
+        assert get_text(debt_infos[0], "UNIQUEID") == "123456ABC"
+        assert get_text(debt_infos[0], "UNIQUEIDTYPE") == "CUSIP"
+        assert not debt_infos[0].getElementsByTagName("TICKER")
+
+        stock_infos = dom.getElementsByTagName("STOCKINFO")
+        assert len(stock_infos) == 1
+        assert get_text(stock_infos[0], "UNIQUEID") == "ABCDEFGHI"
+        assert get_text(stock_infos[0], "UNIQUEIDTYPE") == "TICKER"
+        assert get_text(stock_infos[0], "TICKER") == "ABCDEFGHI"
+
+        # Transaction SECID blocks should also carry the correct id type
+        secid_nodes = dom.getElementsByTagName("SECID")
+        secids = {
+            get_text(node, "UNIQUEID"): get_text(node, "UNIQUEIDTYPE")
+            for node in secid_nodes
+        }
+        assert secids["123456ABC"] == "CUSIP"
+        assert secids["ABCDEFGHI"] == "TICKER"

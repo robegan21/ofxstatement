@@ -252,6 +252,11 @@ class InvestStatementLine(Printable):
 
     # ID or ticker of underlying security
     security_id: Optional[str]
+    # Explicit metadata supplied by plugins; never inferred from ID length.
+    security_id_type: str = "TICKER"
+    security_type: str = "STOCK"
+    par_value: Optional[D] = None
+    debt_type: Optional[str] = None
     # Transaction type, must be one of INVEST_TRANSACTION_TYPES
     trntype: Optional[str]
     # More detailed information about transaction, must be one of INVEST_TRANSACTION_TYPES_DETAILED
@@ -272,6 +277,11 @@ class InvestStatementLine(Printable):
         trntype_detailed: Optional[str] = None,
         security_id: Optional[str] = None,
         amount: Optional[D] = None,
+        *,
+        security_id_type: str = "TICKER",
+        security_type: str = "STOCK",
+        par_value: Optional[D] = None,
+        debt_type: Optional[str] = None,
     ) -> None:
         self.id = id
         self.date = date
@@ -280,6 +290,10 @@ class InvestStatementLine(Printable):
         self.trntype_detailed = trntype_detailed
         self.security_id = security_id
         self.amount = amount
+        self.security_id_type = security_id_type
+        self.security_type = security_type
+        self.par_value = par_value
+        self.debt_type = debt_type
 
     def __str__(self) -> str:
         return """
@@ -300,6 +314,7 @@ class InvestStatementLine(Printable):
 
     def assert_valid(self) -> None:
         """Ensure that fields have valid values"""
+        self.assert_valid_security()
         # Every transaction needs an ID and date
         if not (self.id):
             raise exceptions.ValidationError("Invalid value: id", self)
@@ -331,6 +346,18 @@ class InvestStatementLine(Printable):
                     INVEST_TRANSACTION_TYPES,
                 ),
                 self,
+            )
+
+    def assert_valid_security(self) -> None:
+        if not self.security_id_type:
+            raise exceptions.ValidationError("Missing security identifier type", self)
+        if self.security_type not in ("STOCK", "DEBT"):
+            raise exceptions.ValidationError("Unsupported security type", self)
+        if self.security_type == "DEBT" and (
+            self.par_value is None or self.debt_type not in ("COUPON", "ZERO")
+        ):
+            raise exceptions.ValidationError(
+                "Debt securities require par_value and debt_type", self
             )
 
     def assert_valid_buydebt(self):
