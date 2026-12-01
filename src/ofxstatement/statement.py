@@ -275,6 +275,10 @@ class InvestStatementLine(Printable):
     # Amount of transaction
     amount: Optional[D]
     fees: Optional[D] = None
+    # Standard debt details; amount/TOTAL excludes accrued_interest.
+    accrued_interest: Optional[D] = None
+    debt_sell_reason: Optional[str] = None
+    date_settle: Optional[datetime] = None
     unit_price: Optional[D] = None  # required for buy/sell transactions
     units: Optional[D] = None  # required for buy/sell transactions
 
@@ -292,6 +296,9 @@ class InvestStatementLine(Printable):
         security_type: str = "STOCK",
         par_value: Optional[D] = None,
         debt_type: Optional[str] = None,
+        accrued_interest: Optional[D] = None,
+        debt_sell_reason: Optional[str] = None,
+        date_settle: Optional[datetime] = None,
     ) -> None:
         self.id = id
         self.date = date
@@ -304,6 +311,9 @@ class InvestStatementLine(Printable):
         self.security_type = security_type
         self.par_value = par_value
         self.debt_type = debt_type
+        self.accrued_interest = accrued_interest
+        self.debt_sell_reason = debt_sell_reason
+        self.date_settle = date_settle
 
     def __str__(self) -> str:
         return """
@@ -325,6 +335,7 @@ class InvestStatementLine(Printable):
     def assert_valid(self) -> None:
         """Ensure that fields have valid values"""
         self.assert_valid_security()
+        self.assert_valid_debt_details()
         # Every transaction needs an ID and date
         if not (self.id):
             raise exceptions.ValidationError("Invalid value: id", self)
@@ -357,6 +368,30 @@ class InvestStatementLine(Printable):
                 ),
                 self,
             )
+
+    def assert_valid_debt_details(self) -> None:
+        if self.accrued_interest is not None:
+            finite = (
+                self.accrued_interest.is_finite()
+                if isinstance(self.accrued_interest, D)
+                else isfinite(self.accrued_interest)
+            )
+            if (
+                self.trntype not in ("BUYDEBT", "SELLDEBT")
+                or not finite
+                or self.accrued_interest < 0
+            ):
+                raise exceptions.ValidationError(
+                    "Accrued interest requires a debt trade and a finite nonnegative amount",
+                    self,
+                )
+        if self.debt_sell_reason is not None and (
+            self.trntype != "SELLDEBT"
+            or self.debt_sell_reason not in ("SELL", "CALL", "MATURITY")
+        ):
+            raise exceptions.ValidationError("Invalid debt sell reason", self)
+        if self.date_settle is not None and not isinstance(self.date_settle, datetime):
+            raise exceptions.ValidationError("Invalid settlement date", self)
 
     def assert_valid_security(self) -> None:
         if not self.security_id_type:

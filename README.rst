@@ -424,6 +424,22 @@ For debt securities, also set ``security_type="DEBT"``, ``par_value`` as a
 the same security. Positional constructor arguments and legacy stock output
 remain compatible; the new constructor options are keyword-only.
 
+Optional debt transaction details
+=================================
+
+``InvestStatementLine.accrued_interest`` supplies the standard ``ACCRDINT``
+amount on ``BUYDEBT`` or ``SELLDEBT``. It must be finite and nonnegative. The
+plugin must exclude it from ``amount``/``TOTAL``; the writer emits it outside
+``INVBUY``/``INVSELL`` without changing the supplied total. Cash flow is
+``amount - accrued_interest`` for a purchase and ``amount + accrued_interest``
+for a sale. The field defaults to ``None`` and is omitted for legacy plugins.
+
+``debt_sell_reason`` can be ``SELL``, ``CALL``, or ``MATURITY`` on ``SELLDEBT``.
+``date_settle`` is an optional ``datetime`` written as ``INVTRAN/DTSETTLE``.
+Both default to ``None`` and are omitted unless a plugin supplies them. These
+are also keyword-only constructor options; all existing positional arguments
+and default output remain compatible.
+
 Statement and balance dates
 ===========================
 

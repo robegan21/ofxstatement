@@ -260,6 +260,7 @@ class OfxWriter(object):
         tb.end("INVSTMTMSGSRSV1")
 
     def buildInvestTransaction(self, line: InvestStatementLine) -> None:
+        line.assert_valid_debt_details()
         # invest transactions must always have trntype
         if line.trntype is None:
             return
@@ -308,6 +309,7 @@ class OfxWriter(object):
         tb.start("INVTRAN", {})
         self.buildText("FITID", line.id)
         self.buildDateTime("DTTRADE", line.date, False, True)
+        self.buildDateTime("DTSETTLE", line.date_settle, omitEmptyTime=True)
         self.buildText("MEMO", line.memo)
         tb.end("INVTRAN")
 
@@ -351,6 +353,10 @@ class OfxWriter(object):
 
         if inner_tran_type_tag_name:
             tb.end(inner_tran_type_tag_name)
+        if line.debt_sell_reason is not None:
+            self.buildText("SELLREASON", line.debt_sell_reason)
+        if line.accrued_interest is not None:
+            self.buildAmount("ACCRDINT", line.accrued_interest)
         tb.end(line.trntype)
 
     def buildBankAccount(self, account: BankAccount) -> None:
