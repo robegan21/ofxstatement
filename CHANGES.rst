@@ -10,6 +10,7 @@ Changes
   on errors, and reject output symlinks and input/output file aliases.
 - Add an opt-in ``parse_amount`` helper with explicit number separators and
   grouping validation (#67). Existing decimal parsing remains compatible.
+- Fix ``BUYDEBT`` validation fallthrough using alp3's change from PR #377.
 
 
 0.9.3 (2025-09-10)

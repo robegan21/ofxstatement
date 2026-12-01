@@ -7,6 +7,21 @@ from ofxstatement import statement
 
 
 class StatementTests(unittest.TestCase):
+    def test_buydebt_line_validation(self) -> None:
+        line = statement.InvestStatementLine(
+            "bond-purchase",
+            datetime(2026, 1, 1),
+            trntype="BUYDEBT",
+            security_id="TEST",
+            amount=Decimal("-1000"),
+        )
+        line.units = Decimal("10")
+        line.unit_price = Decimal("100")
+        line.assert_valid()
+        line.trntype_detailed = "BUY"
+        with self.assertRaises(AssertionError):
+            line.assert_valid()
+
     def test_generate_transaction_id_idempotent(self) -> None:
         # GIVEN
         stl = statement.StatementLine(
