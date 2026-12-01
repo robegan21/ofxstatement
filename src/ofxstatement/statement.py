@@ -103,6 +103,9 @@ class Statement(Printable):
     start_date: Optional[datetime] = None
 
     end_balance: Optional[D] = None
+    # Optional investment balances; unknown values must not be inferred as zero.
+    margin_balance: Optional[D] = None
+    short_balance: Optional[D] = None
     end_date: Optional[datetime] = None
     # Actual as-of time of end_balance, if different from the statement period.
     balance_date: Optional[datetime] = None
@@ -125,7 +128,13 @@ class Statement(Printable):
 
     def assert_valid(self) -> None:
         values = chain(
-            (self.start_balance, self.end_balance), (line.amount for line in self.lines)
+            (
+                self.start_balance,
+                self.end_balance,
+                self.margin_balance,
+                self.short_balance,
+            ),
+            (line.amount for line in self.lines),
         )
         for value in values:
             if value is not None and not (

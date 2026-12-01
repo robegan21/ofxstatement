@@ -13,7 +13,12 @@ from ofxstatement.exceptions import ValidationError
 class StatementTests(unittest.TestCase):
     def test_reconciliation_rejects_nonfinite_values_before_arithmetic(self) -> None:
         for value in ["NaN", "sNaN", "Infinity"]:
-            for field in ["start_balance", "end_balance"]:
+            for field in [
+                "start_balance",
+                "end_balance",
+                "margin_balance",
+                "short_balance",
+            ]:
                 with self.subTest(value=value, field=field):
                     stmt = statement.Statement()
                     stmt.start_balance = stmt.end_balance = Decimal("0")

@@ -104,16 +104,6 @@ NEWFILEUID:NONE
                         <SUBACCTFUND>OTHER</SUBACCTFUND>
                         <WITHHOLDING>0.50000</WITHHOLDING>
                     </INCOME>
-                    <INVBANKTRAN>
-                        <STMTTRN>
-                            <TRNTYPE>INT</TRNTYPE>
-                            <DTPOSTED>20210102</DTPOSTED>
-                            <TRNAMT>0.45</TRNAMT>
-                            <FITID>6</FITID>
-                            <MEMO>Bank Interest</MEMO>
-                        </STMTTRN>
-                        <SUBACCTFUND>OTHER</SUBACCTFUND>
-                    </INVBANKTRAN>
                     <TRANSFER>
                         <INVTRAN>
                             <FITID>7</FITID>
@@ -143,15 +133,17 @@ NEWFILEUID:NONE
                         <SUBACCTSEC>OTHER</SUBACCTSEC>
                         <SUBACCTFUND>OTHER</SUBACCTFUND>
                     </INVEXPENSE>
+                    <INVBANKTRAN>
+                        <STMTTRN>
+                            <TRNTYPE>INT</TRNTYPE>
+                            <DTPOSTED>20210102</DTPOSTED>
+                            <TRNAMT>0.45</TRNAMT>
+                            <FITID>6</FITID>
+                            <MEMO>Bank Interest</MEMO>
+                        </STMTTRN>
+                        <SUBACCTFUND>OTHER</SUBACCTFUND>
+                    </INVBANKTRAN>
                 </INVTRANLIST>
-                <INVBAL>
-                    <AVAILCASH/>
-                    <BAL>
-                        <NAME>TOTAL CASH</NAME>
-                        <VALUE/>
-                        <DTASOF>20210501000000</DTASOF>
-                    </BAL>
-                </INVBAL>
             </INVSTMTRS>
         </INVSTMTTRNRS>
     </INVSTMTMSGSRSV1>
@@ -193,6 +185,86 @@ def prettyPrint(xmlstr: str) -> str:
 
 
 class OfxInvestLinesWriterTest(TestCase):
+    def test_investment_cash_movements_follow_security_transactions(self) -> None:
+        statement = Statement("bank", "account", "USD")
+        for id, kind in [
+            ("cash-1", "INVBANKTRAN"),
+            ("stock-1", "BUYSTOCK"),
+            ("cash-2", "INVBANKTRAN"),
+            ("stock-2", "BUYSTOCK"),
+        ]:
+            line = InvestStatementLine(
+                id,
+                datetime(2026, 1, 1),
+                trntype=kind,
+                trntype_detailed="CREDIT" if kind == "INVBANKTRAN" else "BUY",
+                security_id=None if kind == "INVBANKTRAN" else "SYNTH",
+                amount=Decimal("1"),
+            )
+            line.units, line.unit_price = Decimal("1"), Decimal("1")
+            statement.invest_lines.append(line)
+        root = ET.fromstring(ofx.OfxWriter(statement).toxml().split("\r\n\r\n", 1)[1])
+        self.assertEqual(
+            [node.text for node in root.findall(".//FITID")],
+            ["stock-1", "stock-2", "cash-1", "cash-2"],
+        )
+        self.assertEqual(
+            [line.id for line in statement.invest_lines],
+            ["cash-1", "stock-1", "cash-2", "stock-2"],
+        )
+
+    def test_investment_balances_require_all_mandatory_values(self) -> None:
+        for cash, margin, short in [
+            (None, None, None),
+            ("10", None, None),
+            ("10", "0", None),
+            (None, "0", "0"),
+        ]:
+            with self.subTest(cash=cash, margin=margin, short=short):
+                statement = Statement("bank", "account", "USD")
+                statement.end_balance = None if cash is None else Decimal(cash)
+                statement.margin_balance = None if margin is None else Decimal(margin)
+                statement.short_balance = None if short is None else Decimal(short)
+                statement.invest_lines.append(
+                    InvestStatementLine(
+                        "1",
+                        datetime(2026, 1, 1),
+                        trntype="INVBANKTRAN",
+                        trntype_detailed="CREDIT",
+                        amount=Decimal("1"),
+                    )
+                )
+                root = ET.fromstring(
+                    ofx.OfxWriter(statement).toxml().split("\r\n\r\n", 1)[1]
+                )
+                self.assertIsNone(root.find(".//INVBAL"))
+
+    def test_complete_investment_balances_preserve_signed_values(self) -> None:
+        statement = Statement("bank", "account", "USD")
+        statement.end_balance = Decimal("10.25")
+        statement.margin_balance = Decimal("-5.50")
+        statement.short_balance = Decimal("0")
+        statement.invest_lines.append(
+            InvestStatementLine(
+                "1",
+                datetime(2026, 1, 1),
+                trntype="INVBANKTRAN",
+                trntype_detailed="CREDIT",
+                amount=Decimal("1"),
+            )
+        )
+        root = ET.fromstring(ofx.OfxWriter(statement).toxml().split("\r\n\r\n", 1)[1])
+        balance = root.find(".//INVBAL")
+        assert balance is not None
+        self.assertEqual(
+            [(node.tag, node.text) for node in balance],
+            [
+                ("AVAILCASH", "10.25"),
+                ("MARGINBALANCE", "-5.50"),
+                ("SHORTBALANCE", "0.00"),
+            ],
+        )
+
     def test_investment_elements_follow_ofx_order(self) -> None:
         # OFX 1.6 DTD: INVBUY/INVSELL precede BUYTYPE/SELLTYPE;
         # units and price precede fees, total and subaccounts.
@@ -288,7 +360,7 @@ class OfxInvestLinesWriterTest(TestCase):
         )
         xml = ofx.OfxWriter(statement).toxml()
         self.assertIn("<DTEND>20260201</DTEND>", xml)
-        self.assertEqual(xml.count("<DTASOF>20260205000000</DTASOF>"), 2)
+        self.assertEqual(xml.count("<DTASOF>20260205000000</DTASOF>"), 1)
 
     def test_cusip_does_not_imply_debt(self) -> None:
         statement = Statement("bank", "account", "USD")

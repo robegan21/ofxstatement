@@ -454,3 +454,19 @@ Its legacy ``end_date`` is the latest transaction time, which is not necessarily
 the bank's exclusive statement-period boundary. The core cannot infer whether
 an export's date is inclusive, exclusive, or the balance-as-of date. Plugins
 should set those dates explicitly rather than applying a blanket one-day shift.
+
+Investment statement structure
+==============================
+
+The writer follows OFX element order, including security transactions before
+``INVBANKTRAN`` cash movements and the security list after the statement.
+Relative order within each transaction group is preserved. Transaction IDs,
+dates and financial values are unchanged.
+
+``INVBAL`` requires cash, margin and short balances. It is omitted unless
+``Statement.end_balance``, ``margin_balance`` and ``short_balance`` are all
+known. The latter two fields default to ``None``. Plugins may set them to
+explicit zero only when the source confirms zero; the core does not infer
+missing balances. This replaces the previous malformed investment balance
+block, which emitted empty numbers and an invalid ``BAL`` aggregate. Bank
+statement balances and plugin-side balance checks are unaffected.

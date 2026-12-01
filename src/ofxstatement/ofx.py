@@ -196,21 +196,30 @@ class OfxWriter(object):
         self.buildDateTime("DTSTART", self.statement.start_date, False, True)
         self.buildDateTime("DTEND", self.statement.end_date, False, True)
 
-        for line in self.statement.invest_lines:
+        # The OFX content model places INVBANKTRAN entries after securities.
+        # Stable sorting preserves each group's order and never changes IDs.
+        for line in sorted(
+            self.statement.invest_lines, key=lambda line: line.trntype == "INVBANKTRAN"
+        ):
             self.buildInvestTransaction(line)
 
         tb.end("INVTRANLIST")
 
-        tb.start("INVBAL", {})
-        self.buildAmount("AVAILCASH", self.statement.end_balance, False)
-        tb.start("BAL", {})
-        self.buildText("NAME", "TOTAL CASH")
-        self.buildAmount("VALUE", self.statement.end_balance, False)
-        self.buildDateTime(
-            "DTASOF", self.statement.balance_date or self.statement.end_date, False
-        )
-        tb.end("BAL")
-        tb.end("INVBAL")
+        # INVBAL is optional, but its three numeric balances are mandatory.
+        # Do not invent zero balances when a plugin only knows the cash balance.
+        if all(
+            value is not None
+            for value in (
+                self.statement.end_balance,
+                self.statement.margin_balance,
+                self.statement.short_balance,
+            )
+        ):
+            tb.start("INVBAL", {})
+            self.buildAmount("AVAILCASH", self.statement.end_balance, False)
+            self.buildAmount("MARGINBALANCE", self.statement.margin_balance, False)
+            self.buildAmount("SHORTBALANCE", self.statement.short_balance, False)
+            tb.end("INVBAL")
 
         tb.end("INVSTMTRS")
         tb.end("INVSTMTTRNRS")
