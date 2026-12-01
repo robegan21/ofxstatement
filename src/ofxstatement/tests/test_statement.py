@@ -11,6 +11,27 @@ from ofxstatement.exceptions import ValidationError
 
 
 class StatementTests(unittest.TestCase):
+    def test_reconciliation_rejects_nonfinite_values_before_arithmetic(self) -> None:
+        for value in ["NaN", "sNaN", "Infinity"]:
+            for field in ["start_balance", "end_balance"]:
+                with self.subTest(value=value, field=field):
+                    stmt = statement.Statement()
+                    stmt.start_balance = stmt.end_balance = Decimal("0")
+                    setattr(stmt, field, Decimal(value))
+                    with self.assertRaisesRegex(ValidationError, "Non-finite"):
+                        stmt.assert_valid()
+            stmt = statement.Statement()
+            stmt.lines = [statement.StatementLine("1", amount=Decimal(value))]
+            with self.assertRaisesRegex(ValidationError, "Non-finite"):
+                stmt.assert_valid()
+
+    def test_debt_par_value_must_be_finite_and_positive(self) -> None:
+        for value in ["NaN", "sNaN", "Infinity", "0", "-1"]:
+            with self.subTest(value=value), self.assertRaises(ValidationError):
+                statement.InvestStatementLine(
+                    security_type="DEBT", par_value=Decimal(value), debt_type="COUPON"
+                ).assert_valid_security()
+
     def test_legacy_transaction_ids_remain_unchanged(self) -> None:
         line = statement.StatementLine(
             date=datetime(2020, 3, 25), memo="123", amount=Decimal("12.43")

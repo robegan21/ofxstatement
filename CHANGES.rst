@@ -26,6 +26,8 @@ Changes
   preserving existing period dates and legacy fallback behavior (#102, #103).
 - Restore namespace registration for editable core installations alongside
   legacy namespace plugins (#330), using standard-library namespace extension.
+- Reject non-finite reconciliation inputs before arithmetic, including signaling
+  NaNs, and validate explicit debt par values before comparing security metadata.
 
 
 0.9.3 (2025-09-10)

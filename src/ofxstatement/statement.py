@@ -6,7 +6,7 @@ from decimal import Decimal as D
 from hashlib import sha1, sha256
 import json
 from pprint import pformat
-from math import isclose
+from math import isclose, isfinite
 from itertools import chain
 
 from ofxstatement import exceptions
@@ -123,7 +123,15 @@ class Statement(Printable):
         self.currency = currency
         self.account_type = account_type
 
-    def assert_valid(self) -> None:  # pragma: no cover
+    def assert_valid(self) -> None:
+        values = chain(
+            (self.start_balance, self.end_balance), (line.amount for line in self.lines)
+        )
+        for value in values:
+            if value is not None and not (
+                value.is_finite() if isinstance(value, D) else isfinite(value)
+            ):
+                raise exceptions.ValidationError("Non-finite balance or amount", self)
         if not (self.start_balance is None or self.end_balance is None):
             total_amount = sum(
                 [sl.amount for sl in self.lines if sl.amount is not None], D(0)
@@ -355,6 +363,16 @@ class InvestStatementLine(Printable):
             raise exceptions.ValidationError("Missing security identifier type", self)
         if self.security_type not in ("STOCK", "DEBT"):
             raise exceptions.ValidationError("Unsupported security type", self)
+        if self.par_value is not None:
+            finite = (
+                self.par_value.is_finite()
+                if isinstance(self.par_value, D)
+                else isfinite(self.par_value)
+            )
+            if not finite or self.par_value <= 0:
+                raise exceptions.ValidationError(
+                    "Debt par_value must be positive and finite", self
+                )
         if self.security_type == "DEBT" and (
             self.par_value is None or self.debt_type not in ("COUPON", "ZERO")
         ):
@@ -521,6 +539,10 @@ def validate_statement(stmt: Statement) -> None:
     for field in ("account_id", "currency", "start_date", "end_date"):
         if not getattr(stmt, field):
             raise exceptions.ValidationError("Missing statement %s" % field, stmt)
+    if not isinstance(stmt.start_date, datetime) or not isinstance(
+        stmt.end_date, datetime
+    ):
+        raise exceptions.ValidationError("Invalid statement dates", stmt)
 
     seen = set()
     for line in chain[Union[StatementLine, InvestStatementLine]](
