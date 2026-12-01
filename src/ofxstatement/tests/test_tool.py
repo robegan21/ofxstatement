@@ -6,6 +6,7 @@ import io
 import logging
 import logging.handlers
 import shutil
+import stat
 from typing import Dict
 from unittest import mock
 
@@ -13,6 +14,99 @@ from ofxstatement import tool, statement, configuration, parser, exceptions
 
 
 class ToolTests(unittest.TestCase):
+    def test_smart_open_preserves_destination_on_failure(self) -> None:
+        destination = os.path.join(self.tmpdir, "output.ofx")
+        with open(destination, "w") as out:
+            out.write("previous output")
+        with self.assertRaises(RuntimeError):
+            with tool.smart_open(destination) as out:
+                out.write("incomplete output")
+                raise RuntimeError("synthetic write failure")
+        with open(destination) as source:
+            self.assertEqual(source.read(), "previous output")
+        self.assertEqual(os.listdir(self.tmpdir), ["output.ofx"])
+
+    @unittest.skipIf(os.name == "nt", "POSIX file permissions")
+    def test_smart_open_creates_private_output(self) -> None:
+        destination = os.path.join(self.tmpdir, "output.ofx")
+        old_umask = os.umask(0o022)
+        try:
+            with tool.smart_open(destination) as out:
+                out.write("private output")
+        finally:
+            os.umask(old_umask)
+        self.assertEqual(stat.S_IMODE(os.stat(destination).st_mode), 0o600)
+
+    def test_smart_open_preserves_destination_if_replace_fails(self) -> None:
+        destination = os.path.join(self.tmpdir, "output.ofx")
+        with open(destination, "w") as out:
+            out.write("previous output")
+        with mock.patch("ofxstatement.tool.os.replace", side_effect=OSError("denied")):
+            with self.assertRaises(OSError):
+                with tool.smart_open(destination) as out:
+                    out.write("new output")
+        with open(destination) as source:
+            self.assertEqual(source.read(), "previous output")
+        self.assertEqual(os.listdir(self.tmpdir), ["output.ofx"])
+
+    @unittest.skipIf(os.name == "nt", "symlink creation may require privileges")
+    def test_smart_open_rejects_symlinks(self) -> None:
+        target = os.path.join(self.tmpdir, "target")
+        destination = os.path.join(self.tmpdir, "link")
+        with open(target, "w") as out:
+            out.write("untouched")
+        os.symlink(target, destination)
+        with self.assertRaises(OSError):
+            with tool.smart_open(destination):
+                self.fail("symlink was followed")
+        with open(target) as source:
+            self.assertEqual(source.read(), "untouched")
+
+    def test_smart_open_keeps_stdout_open(self) -> None:
+        stdout = io.StringIO()
+        with mock.patch("sys.stdout", stdout):
+            with tool.smart_open("-") as out:
+                out.write("OFX")
+        self.assertFalse(stdout.closed)
+        self.assertEqual(stdout.getvalue(), "OFX")
+
+    def test_convert_rejects_same_input_and_output(self) -> None:
+        path = os.path.join(self.tmpdir, "statement.csv")
+        with open(path, "w") as source:
+            source.write("original CSV")
+        args = mock.Mock(input=path, output=path)
+        self.assertEqual(tool.convert(args), 1)
+        with open(path) as source:
+            self.assertEqual(source.read(), "original CSV")
+
+    @unittest.skipIf(os.name == "nt", "hardlink support varies")
+    def test_convert_rejects_input_hardlink(self) -> None:
+        source = os.path.join(self.tmpdir, "statement.csv")
+        destination = os.path.join(self.tmpdir, "output.ofx")
+        with open(source, "w") as out:
+            out.write("original CSV")
+        os.link(source, destination)
+        self.assertEqual(tool.convert(mock.Mock(input=source, output=destination)), 1)
+
+    def test_convert_preserves_output_on_encoding_error(self) -> None:
+        destination = os.path.join(self.tmpdir, "output.ofx")
+        with open(destination, "w") as out:
+            out.write("previous output")
+        config = {"test": {"plugin": "sample", "encoding": "ascii"}}
+        sample_plugin = mock.Mock()
+        sample_plugin.get_parser.return_value.parse.return_value = statement.Statement()
+        args = mock.Mock(
+            type="test", input="synthetic.csv", output=destination, pretty=False
+        )
+        with (
+            mock.patch("ofxstatement.configuration.read", return_value=config),
+            mock.patch("ofxstatement.plugin.get_plugin", return_value=sample_plugin),
+            mock.patch("ofxstatement.ofx.OfxWriter.toxml", return_value="café"),
+        ):
+            self.assertEqual(tool.convert(args), 2)
+        with open(destination) as source:
+            self.assertEqual(source.read(), "previous output")
+
     def test_convert_configured(self) -> None:
         inputfname = os.path.join(self.tmpdir, "input")
         outputfname = os.path.join(self.tmpdir, "output")

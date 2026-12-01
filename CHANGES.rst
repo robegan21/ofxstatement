@@ -6,6 +6,8 @@ Changes
 
 - Restrict plugin lookup to the ``ofxstatement`` entry-point group, avoiding
   collisions with unrelated installed applications.
+- Write OFX output atomically with private permissions, preserve existing files
+  on errors, and reject output symlinks and input/output file aliases.
 
 
 0.9.3 (2025-09-10)

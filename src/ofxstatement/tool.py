@@ -8,6 +8,7 @@ import logging
 import platform
 import sys
 import contextlib
+import tempfile
 
 from importlib.metadata import version
 
@@ -22,22 +23,35 @@ log = logging.getLogger(__name__)
 def smart_open(
     filename: Optional[str] = None, encoding: Optional[str] = None
 ) -> Generator[TextIO, None, None]:
-    """See https://stackoverflow.com/questions/17602878/how-to-handle-both-with-open-and-sys-stdout-nicely"""  # noqa
-    fh: TextIO
+    """Write private files atomically, or use stdout without closing it.
 
-    if filename and filename != "-":
-        # encoding is required in cases when OS defaults to encoding which
-        # doesn't support unicode characters, for example Windows defaults to
-        # 'cp1252'
-        fh = open(filename, "w", encoding=encoding)
-    else:
-        fh = sys.stdout
+    Keep an existing destination intact if writing fails. Temporary files live
+    beside the destination so replacement stays on the same filesystem.
+    """
+    if not filename or filename == "-":
+        yield sys.stdout
+        return
 
+    if os.path.islink(filename):
+        raise OSError("Refusing to write to a symbolic link")
+    directory = os.path.dirname(os.path.abspath(filename))
+    fd, temporary = tempfile.mkstemp(prefix=".ofxstatement-", dir=directory)
     try:
-        yield fh
+        try:
+            fh = os.fdopen(fd, "w", encoding=encoding)
+        except BaseException:
+            os.close(fd)
+            raise
+        with fh:
+            yield fh
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(temporary, filename)
     finally:
-        if fh is not sys.stdout:
-            fh.close()
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
 
 
 def get_version() -> str:
@@ -150,6 +164,21 @@ def edit_config(args: argparse.Namespace) -> None:
 
 
 def convert(args: argparse.Namespace) -> int:
+    if args.output != "-":
+        try:
+            same_path = os.path.abspath(args.input) == os.path.abspath(args.output)
+            same_file = (
+                os.path.exists(args.input)
+                and os.path.exists(args.output)
+                and os.path.samefile(args.input, args.output)
+            )
+            if same_path or same_file:
+                log.error("Input and output must be different files")
+                return 1
+        except OSError as e:
+            log.error("Cannot check output path: %s", e)
+            return 1
+
     appui = ui.UI()
     config = configuration.read(args.config)
 
@@ -197,9 +226,19 @@ def convert(args: argparse.Namespace) -> int:
         return 2  # Validation error
 
     encoding = settings.get("encoding", "utf-8")
-    with smart_open(args.output, encoding) as out:
+    try:
         writer = ofx.OfxWriter(statement)
-        out.write(writer.toxml(pretty=args.pretty, encoding=encoding))
+        xml = writer.toxml(pretty=args.pretty, encoding=encoding)
+        # Check representability before opening a destination, including stdout.
+        xml.encode(encoding)
+        with smart_open(args.output, encoding) as out:
+            out.write(xml)
+    except (OSError, UnicodeError, LookupError, exceptions.ValidationError) as e:
+        log.error(
+            "Cannot write OFX output: %s",
+            e.message if isinstance(e, exceptions.ValidationError) else e,
+        )
+        return 2
 
     n_lines = len(statement.lines)
     n_invest_lines = len(statement.invest_lines)
