@@ -10,8 +10,12 @@ class ParseError(Exception):
         self.message = message
 
 
-class ValidationError(Exception):  # pragma: no cover
-    """Raised by parser to indicate validation errors for an object"""
+class ValidationError(AssertionError):
+    """Invalid statement data, also catchable by legacy AssertionError handlers.
+
+    Unlike an assert statement, raising this exception still validates data
+    when Python is run with optimization enabled.
+    """
 
     def __init__(self, message: str, obj: object) -> None:
         self.message = message

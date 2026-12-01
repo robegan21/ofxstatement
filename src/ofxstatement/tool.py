@@ -211,18 +211,23 @@ def convert(args: argparse.Namespace) -> int:
         return 1  # error
 
     # process the input and produce output
-    parser = p.get_parser(args.input)
     try:
+        parser = p.get_parser(args.input)
         statement = parser.parse()
     except exceptions.ParseError as e:
         log.error("Parse error on line %s: %s" % (e.lineno, e.message))
         return 2  # parse error
+    except (AssertionError, ValueError, ArithmeticError, OSError) as e:
+        message = e.message if isinstance(e, exceptions.ValidationError) else str(e)
+        log.error("Statement parsing failed: %s", message)
+        return 2
 
     # Validate the statement
     try:
         statement.assert_valid()
-    except exceptions.ValidationError as e:
-        log.error("Statement validation error: %s" % (e.message))
+    except AssertionError as e:
+        message = e.message if isinstance(e, exceptions.ValidationError) else str(e)
+        log.error("Statement validation error: %s", message)
         return 2  # Validation error
 
     encoding = settings.get("encoding", "utf-8")

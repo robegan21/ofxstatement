@@ -14,6 +14,23 @@ from ofxstatement import tool, statement, configuration, parser, exceptions
 
 
 class ToolTests(unittest.TestCase):
+    def test_convert_handles_validation_failure_inside_parser(self) -> None:
+        sample_plugin = mock.Mock()
+        sample_plugin.get_parser.return_value.parse.side_effect = (
+            exceptions.ValidationError(
+                "synthetic failure", {"private": "must not appear in logs"}
+            )
+        )
+        destination = os.path.join(self.tmpdir, "output.ofx")
+        args = mock.Mock(type="test", input="input.csv", output=destination)
+        with (
+            mock.patch("ofxstatement.configuration.read", return_value=None),
+            mock.patch("ofxstatement.plugin.get_plugin", return_value=sample_plugin),
+        ):
+            self.assertEqual(tool.convert(args), 2)
+        self.assertFalse(os.path.exists(destination))
+        self.assertNotIn("must not appear", self.log.getvalue())
+
     def test_smart_open_preserves_destination_on_failure(self) -> None:
         destination = os.path.join(self.tmpdir, "output.ofx")
         with open(destination, "w") as out:

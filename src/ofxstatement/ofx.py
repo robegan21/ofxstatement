@@ -1,10 +1,14 @@
 import codecs
+import re
+from math import isfinite
 from typing import Optional, Union
 from datetime import datetime, date, time
 from decimal import Decimal
 
 from xml.etree import ElementTree as etree
 from xml.dom import minidom
+
+from ofxstatement.exceptions import ValidationError
 
 from ofxstatement.statement import (
     Statement,
@@ -13,6 +17,8 @@ from ofxstatement.statement import (
     BankAccount,
     Currency,
 )
+
+INVALID_XML_TEXT = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 
 
 class OfxWriter(object):
@@ -331,6 +337,8 @@ class OfxWriter(object):
     def buildText(self, tag: str, text: Optional[str], skipEmpty: bool = True) -> None:
         if not text and skipEmpty:
             return
+        if text and INVALID_XML_TEXT.search(text):
+            raise ValidationError("Invalid XML character in %s" % tag, self.statement)
         self.tb.start(tag, {})
         self.tb.data(text or "")
         self.tb.end(tag)
@@ -370,6 +378,11 @@ class OfxWriter(object):
         if amount is None:
             self.buildText(tag, "", skipEmpty)
         else:
+            finite = (
+                amount.is_finite() if isinstance(amount, Decimal) else isfinite(amount)
+            )
+            if not finite:
+                raise ValidationError("Non-finite amount in %s" % tag, self.statement)
             if precision is None:
                 precision = self.default_float_precision
 

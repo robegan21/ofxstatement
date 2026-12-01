@@ -11,6 +11,9 @@ Changes
 - Add an opt-in ``parse_amount`` helper with explicit number separators and
   grouping validation (#67). Existing decimal parsing remains compatible.
 - Fix ``BUYDEBT`` validation fallthrough using alp3's change from PR #377.
+- Keep field validation active under ``python -O`` while retaining compatibility
+  with plugins catching ``AssertionError``. Reject non-finite OFX amounts and
+  XML-invalid text, and report parser validation failures without dumping objects.
 
 
 0.9.3 (2025-09-10)

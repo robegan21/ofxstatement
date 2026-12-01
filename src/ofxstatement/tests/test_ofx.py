@@ -6,6 +6,7 @@ from datetime import datetime, timezone, timedelta
 
 from ofxstatement.statement import Statement, StatementLine, BankAccount, Currency
 from ofxstatement import ofx
+from ofxstatement.exceptions import ValidationError
 
 SIMPLE_OFX = """
 OFXHEADER:100
@@ -96,6 +97,29 @@ def prettyPrint(xmlstr: str) -> str:
 
 
 class OfxWriterTest(TestCase):
+    def test_rejects_nonfinite_amounts(self) -> None:
+        for amount in ["NaN", "sNaN", "Infinity", "-Infinity"]:
+            with self.subTest(amount=amount), self.assertRaises(ValidationError):
+                statement = Statement()
+                statement.lines.append(StatementLine("1", amount=Decimal(amount)))
+                ofx.OfxWriter(statement).toxml()
+
+    def test_rejects_invalid_xml_text_in_both_output_modes(self) -> None:
+        for invalid in ["\x00", "\x01", "\ud800", "\ufffe"]:
+            for pretty in [False, True]:
+                with self.subTest(invalid=repr(invalid), pretty=pretty):
+                    statement = Statement()
+                    statement.lines.append(StatementLine("1", memo=invalid))
+                    with self.assertRaises(ValidationError):
+                        ofx.OfxWriter(statement).toxml(pretty=pretty)
+
+    def test_escapes_xml_text_without_rejecting_valid_whitespace(self) -> None:
+        statement = Statement()
+        statement.lines.append(StatementLine("1", memo="<injected>&\t\n\r"))
+        xml = ofx.OfxWriter(statement).toxml()
+        self.assertIn("&lt;injected&gt;&amp;", xml)
+        self.assertNotIn("<injected>", xml)
+
     def test_ofxWriter(self) -> None:
         # Create sample statement:
         statement = Statement(

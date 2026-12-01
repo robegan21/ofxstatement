@@ -205,17 +205,23 @@ class StatementLine(Printable):
 
     def assert_valid(self) -> None:
         """Ensure that fields have valid values"""
-        assert (
-            self.trntype in STMTTRN_TRNTYPES
-        ), "trntype %s is not valid, must be one of %s" % (
-            self.trntype,
-            STMTTRN_TRNTYPES,
-        )
+        if not (self.trntype in STMTTRN_TRNTYPES):
+            raise exceptions.ValidationError(
+                "trntype %s is not valid, must be one of %s"
+                % (
+                    self.trntype,
+                    STMTTRN_TRNTYPES,
+                ),
+                self,
+            )
 
         if self.bank_account_to:
             self.bank_account_to.assert_valid()
 
-        assert self.id or self.check_no or self.refnum
+        if not (self.id or self.check_no or self.refnum):
+            raise exceptions.ValidationError(
+                "Invalid value: id or check_no or refnum", self
+            )
 
 
 class Currency(Printable):
@@ -293,8 +299,10 @@ class InvestStatementLine(Printable):
     def assert_valid(self) -> None:
         """Ensure that fields have valid values"""
         # Every transaction needs an ID and date
-        assert self.id
-        assert self.date
+        if not (self.id):
+            raise exceptions.ValidationError("Invalid value: id", self)
+        if not (self.date):
+            raise exceptions.ValidationError("Invalid value: date", self)
 
         # Each transaction type has slightly different requirements
         if self.trntype == "BUYDEBT":
@@ -314,91 +322,128 @@ class InvestStatementLine(Printable):
         elif self.trntype == "TRANSFER":
             self.assert_valid_transfer()
         else:
-            raise AssertionError(
+            raise exceptions.ValidationError(
                 "trntype %s is not valid, must be one of %s"
                 % (
                     self.trntype,
                     INVEST_TRANSACTION_TYPES,
-                )
+                ),
+                self,
             )
 
     def assert_valid_buydebt(self):
-        assert (
-            self.trntype_detailed is None
-        ), f"trntype_detailed '{self.trntype_detailed}' should be empty for {self.trntype}"
+        if not (self.trntype_detailed is None):
+            raise exceptions.ValidationError(
+                f"trntype_detailed '{self.trntype_detailed}' should be empty for {self.trntype}",
+                self,
+            )
         self.assert_valid_invbuy()
 
     def assert_valid_buystock(self):
-        assert (
-            self.trntype_detailed in INVEST_TRANSACTION_BUYTYPES
-        ), "trntype_detailed %s is not valid, must be one of %s" % (
-            self.trntype_detailed,
-            INVEST_TRANSACTION_BUYTYPES,
-        )
+        if not (self.trntype_detailed in INVEST_TRANSACTION_BUYTYPES):
+            raise exceptions.ValidationError(
+                "trntype_detailed %s is not valid, must be one of %s"
+                % (
+                    self.trntype_detailed,
+                    INVEST_TRANSACTION_BUYTYPES,
+                ),
+                self,
+            )
         self.assert_valid_invbuy()
 
     def assert_valid_income(self):
-        assert (
-            self.trntype_detailed in INVEST_TRANSACTION_INCOMETYPES
-        ), "trntype_detailed %s is not valid, must be one of %s" % (
-            self.trntype_detailed,
-            INVEST_TRANSACTION_INCOMETYPES,
-        )
-        assert self.security_id
-        assert self.amount
+        if not (self.trntype_detailed in INVEST_TRANSACTION_INCOMETYPES):
+            raise exceptions.ValidationError(
+                "trntype_detailed %s is not valid, must be one of %s"
+                % (
+                    self.trntype_detailed,
+                    INVEST_TRANSACTION_INCOMETYPES,
+                ),
+                self,
+            )
+        if not (self.security_id):
+            raise exceptions.ValidationError("Invalid value: security_id", self)
+        if not (self.amount):
+            raise exceptions.ValidationError("Invalid value: amount", self)
 
     def assert_valid_invbanktran(self):
-        assert (
-            self.trntype_detailed in STMTTRN_TRNTYPES
-        ), "trntype_detailed %s is not valid for INVBANKTRAN, must be one of %s" % (
-            self.trntype_detailed,
-            STMTTRN_TRNTYPES,
-        )
-        assert self.amount
+        if not (self.trntype_detailed in STMTTRN_TRNTYPES):
+            raise exceptions.ValidationError(
+                "trntype_detailed %s is not valid for INVBANKTRAN, must be one of %s"
+                % (
+                    self.trntype_detailed,
+                    STMTTRN_TRNTYPES,
+                ),
+                self,
+            )
+        if not (self.amount):
+            raise exceptions.ValidationError("Invalid value: amount", self)
 
     def assert_valid_invexpense(self):
-        assert (
-            self.trntype_detailed is None
-        ), f"trntype_detailed '{self.trntype_detailed}' should be empty for {self.trntype}"
-        assert self.security_id
-        assert self.amount
+        if not (self.trntype_detailed is None):
+            raise exceptions.ValidationError(
+                f"trntype_detailed '{self.trntype_detailed}' should be empty for {self.trntype}",
+                self,
+            )
+        if not (self.security_id):
+            raise exceptions.ValidationError("Invalid value: security_id", self)
+        if not (self.amount):
+            raise exceptions.ValidationError("Invalid value: amount", self)
 
     def assert_valid_selldebt(self):
-        assert (
-            self.trntype_detailed is None
-        ), f"trntype_detailed '{self.trntype_detailed}' should be empty for {self.trntype}"
+        if not (self.trntype_detailed is None):
+            raise exceptions.ValidationError(
+                f"trntype_detailed '{self.trntype_detailed}' should be empty for {self.trntype}",
+                self,
+            )
         self.assert_valid_invsell()
 
     def assert_valid_sellstock(self):
-        assert (
-            self.trntype_detailed in INVEST_TRANSACTION_SELLTYPES
-        ), "trntype_detailed %s is not valid, must be one of %s" % (
-            self.trntype_detailed,
-            INVEST_TRANSACTION_SELLTYPES,
-        )
+        if not (self.trntype_detailed in INVEST_TRANSACTION_SELLTYPES):
+            raise exceptions.ValidationError(
+                "trntype_detailed %s is not valid, must be one of %s"
+                % (
+                    self.trntype_detailed,
+                    INVEST_TRANSACTION_SELLTYPES,
+                ),
+                self,
+            )
         self.assert_valid_invsell()
 
     def assert_valid_transfer(self):
-        assert (
-            self.trntype_detailed in INVEST_TRANSACTION_TFERACTION
-        ), "trntype_detailed %s is not valid, must be one of %s" % (
-            self.trntype_detailed,
-            INVEST_TRANSACTION_TFERACTION,
-        )
-        assert self.security_id
-        assert self.units
+        if not (self.trntype_detailed in INVEST_TRANSACTION_TFERACTION):
+            raise exceptions.ValidationError(
+                "trntype_detailed %s is not valid, must be one of %s"
+                % (
+                    self.trntype_detailed,
+                    INVEST_TRANSACTION_TFERACTION,
+                ),
+                self,
+            )
+        if not (self.security_id):
+            raise exceptions.ValidationError("Invalid value: security_id", self)
+        if not (self.units):
+            raise exceptions.ValidationError("Invalid value: units", self)
 
     def assert_valid_invbuy(self):
-        assert self.security_id
-        assert self.units
-        assert self.unit_price
-        assert self.amount
+        if not (self.security_id):
+            raise exceptions.ValidationError("Invalid value: security_id", self)
+        if not (self.units):
+            raise exceptions.ValidationError("Invalid value: units", self)
+        if not (self.unit_price):
+            raise exceptions.ValidationError("Invalid value: unit_price", self)
+        if not (self.amount):
+            raise exceptions.ValidationError("Invalid value: amount", self)
 
     def assert_valid_invsell(self):
-        assert self.security_id
-        assert self.units
-        assert self.unit_price
-        assert self.amount
+        if not (self.security_id):
+            raise exceptions.ValidationError("Invalid value: security_id", self)
+        if not (self.units):
+            raise exceptions.ValidationError("Invalid value: units", self)
+        if not (self.unit_price):
+            raise exceptions.ValidationError("Invalid value: unit_price", self)
+        if not (self.amount):
+            raise exceptions.ValidationError("Invalid value: amount", self)
 
 
 class BankAccount(Printable):
@@ -429,9 +474,10 @@ class BankAccount(Printable):
         self.acct_key = None
 
     def assert_valid(self) -> None:
-        assert self.acct_type in ACCOUNT_TYPE, (
-            "acct_type must be one of %s" % ACCOUNT_TYPE
-        )
+        if not (self.acct_type in ACCOUNT_TYPE):
+            raise exceptions.ValidationError(
+                "acct_type must be one of %s" % ACCOUNT_TYPE, self
+            )
 
 
 def generate_transaction_id(stmt_line: StatementLine) -> str:
@@ -441,7 +487,8 @@ def generate_transaction_id(stmt_line: StatementLine) -> str:
     not available in source statement.
     """
     h = sha1()
-    assert stmt_line.date is not None
+    if stmt_line.date is None:
+        raise exceptions.ValidationError("Invalid value: date is not None", stmt_line)
     h.update(stmt_line.date.strftime("%Y-%m-%d %H:%M:%S").encode("utf8"))
     if stmt_line.memo is not None:
         h.update(stmt_line.memo.encode("utf8"))

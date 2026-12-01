@@ -1,12 +1,38 @@
 from typing import Set
 import unittest
+import subprocess
+import sys
+from textwrap import dedent
 from datetime import datetime
 from decimal import Decimal
 
 from ofxstatement import statement
+from ofxstatement.exceptions import ValidationError
 
 
 class StatementTests(unittest.TestCase):
+    def test_validation_errors_remain_assertion_errors(self) -> None:
+        account = statement.BankAccount("bank", "account", "invalid")
+        with self.assertRaises(ValidationError) as error:
+            account.assert_valid()
+        self.assertIsInstance(error.exception, AssertionError)
+        self.assertIs(error.exception.obj, account)
+
+    def test_validation_survives_python_optimization(self) -> None:
+        code = dedent("""
+            from ofxstatement.statement import StatementLine, BankAccount
+            from ofxstatement.exceptions import ValidationError
+            for obj in (StatementLine(), BankAccount("bank", "account", "invalid")):
+                try:
+                    obj.assert_valid()
+                except ValidationError:
+                    continue
+                raise SystemExit("invalid data accepted under python -O")
+        """)
+        subprocess.run(
+            [sys.executable, "-O", "-c", code], check=True, capture_output=True
+        )
+
     def test_buydebt_line_validation(self) -> None:
         line = statement.InvestStatementLine(
             "bond-purchase",
