@@ -4,7 +4,8 @@ Changes
 0.9.4 (unreleased)
 ==================
 
-- Nothing changed yet.
+- Restrict plugin lookup to the ``ofxstatement`` entry-point group, avoiding
+  collisions with unrelated installed applications.
 
 
 0.9.3 (2025-09-10)
