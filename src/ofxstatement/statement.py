@@ -3,7 +3,8 @@
 from typing import List, Optional, Union
 from datetime import datetime
 from decimal import Decimal as D
-from hashlib import sha1
+from hashlib import sha1, sha256
+import json
 from pprint import pformat
 from math import isclose
 from itertools import chain
@@ -522,15 +523,31 @@ def validate_statement(stmt: Statement) -> None:
             )
 
 
-def generate_transaction_id(stmt_line: StatementLine) -> str:
+def generate_transaction_id(stmt_line: StatementLine, *, version: int = 1) -> str:
     """Generate pseudo-unique id for given statement line.
 
     This function can be used in statement parsers when real transaction id is
-    not available in source statement.
+    not available in source statement. Version 1 preserves historical FITIDs.
+    Version 2 uses delimited fields and includes the payee and references;
+    plugins must explicitly choose it and plan migration of already imported IDs.
     """
-    h = sha1()
     if stmt_line.date is None:
         raise exceptions.ValidationError("Invalid value: date is not None", stmt_line)
+    if version == 2:
+        fields = (
+            stmt_line.date.isoformat(),
+            stmt_line.memo,
+            str(stmt_line.amount) if stmt_line.amount is not None else None,
+            stmt_line.payee,
+            stmt_line.check_no,
+            stmt_line.refnum,
+            stmt_line.trntype,
+        )
+        data = json.dumps(fields, ensure_ascii=False, separators=(",", ":"))
+        return sha256(("ofxstatement:2:" + data).encode("utf8")).hexdigest()
+    if version != 1:
+        raise ValueError("Unsupported transaction ID version")
+    h = sha1()
     h.update(stmt_line.date.strftime("%Y-%m-%d %H:%M:%S").encode("utf8"))
     if stmt_line.memo is not None:
         h.update(stmt_line.memo.encode("utf8"))
@@ -539,7 +556,9 @@ def generate_transaction_id(stmt_line: StatementLine) -> str:
     return h.hexdigest()
 
 
-def generate_unique_transaction_id(stmt_line: StatementLine, unique_id_set: set) -> str:
+def generate_unique_transaction_id(
+    stmt_line: StatementLine, unique_id_set: set, *, version: int = 1
+) -> str:
     """
     Generate a unique transaction id.
 
@@ -566,13 +585,21 @@ def generate_unique_transaction_id(stmt_line: StatementLine, unique_id_set: set)
     4) increment a counter while the current id is a member of the set and
        add the counter to the initial id and assign that to the current id
     5) add the current id to the unique id set
-    6) return a list of the current id and the counter (if not 0)
+    6) return the unique identifier as a string.
 
-    The counter is returned in order to enable the caller to modify
-    its statement line, for example the memo field.
+    Version 1 preserves the historical suffix algorithm. Version 2 stores the
+    exact returned ID in the set. Both require consistent record order for
+    otherwise indistinguishable transactions and are not bank-issued IDs.
     """
     # Save the initial id
-    id = initial_id = generate_transaction_id(stmt_line)
+    id = initial_id = generate_transaction_id(stmt_line, version=version)
+    if version == 2:
+        counter = 0
+        while id in unique_id_set:
+            counter += 1
+            id = initial_id + "-" + str(counter)
+        unique_id_set.add(id)
+        return id
     counter = 0
     while id in unique_id_set:
         counter += 1

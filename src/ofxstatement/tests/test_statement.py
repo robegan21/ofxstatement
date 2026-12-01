@@ -11,6 +11,53 @@ from ofxstatement.exceptions import ValidationError
 
 
 class StatementTests(unittest.TestCase):
+    def test_legacy_transaction_ids_remain_unchanged(self) -> None:
+        line = statement.StatementLine(
+            date=datetime(2020, 3, 25), memo="123", amount=Decimal("12.43")
+        )
+        expected = "7876e9f2fa810e3ed8b2ac42c1295c2725ccaf61"
+        self.assertEqual(statement.generate_transaction_id(line), expected)
+        self.assertEqual(statement.generate_transaction_id(line, version=1), expected)
+        ids: Set[str] = set()
+        self.assertEqual(statement.generate_unique_transaction_id(line, ids), expected)
+        self.assertEqual(
+            statement.generate_unique_transaction_id(line, ids), expected + "1-1"
+        )
+
+    def test_versioned_transaction_ids_disambiguate_fields_and_payees(self) -> None:
+        first = statement.StatementLine(
+            date=datetime(2026, 1, 1), memo="A1", amount=Decimal("23")
+        )
+        second = statement.StatementLine(
+            date=first.date, memo="A", amount=Decimal("123")
+        )
+        self.assertEqual(
+            statement.generate_transaction_id(first),
+            statement.generate_transaction_id(second),
+        )
+        first_id = statement.generate_transaction_id(first, version=2)
+        self.assertNotEqual(
+            first_id, statement.generate_transaction_id(second, version=2)
+        )
+        self.assertEqual(first_id, statement.generate_transaction_id(first, version=2))
+        first.payee = "Another payee"
+        self.assertNotEqual(
+            first_id, statement.generate_transaction_id(first, version=2)
+        )
+
+    def test_versioned_unique_ids_match_the_supplied_set(self) -> None:
+        line = statement.StatementLine(date=datetime(2026, 1, 1))
+        ids: Set[str] = set()
+        generated = [
+            statement.generate_unique_transaction_id(line, ids, version=2)
+            for _ in range(3)
+        ]
+        self.assertEqual(ids, set(generated))
+        self.assertTrue(generated[1].endswith("-1"))
+        self.assertTrue(generated[2].endswith("-2"))
+        with self.assertRaises(ValueError):
+            statement.generate_transaction_id(line, version=3)
+
     def strict_statement(self) -> statement.Statement:
         stmt = statement.Statement("bank", "account", "USD")
         stmt.start_date = stmt.end_date = datetime(2026, 1, 1)

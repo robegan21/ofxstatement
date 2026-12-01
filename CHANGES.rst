@@ -16,6 +16,8 @@ Changes
   XML-invalid text, and report parser validation failures without dumping objects.
 - Add opt-in ``convert --strict`` validation for complete metadata, unique FITIDs
   and exact bank reconciliation without tightening legacy plugin requirements.
+- Add opt-in transaction ID ``version=2`` with structured fields and payee /
+  reference information. Preserve existing FITIDs and suffixes by default (#88).
 
 
 0.9.3 (2025-09-10)

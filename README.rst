@@ -376,3 +376,16 @@ ungrouped dot-decimal numbers and rejects ambiguous commas. Grouping uses
 three-digit groups; currency symbols, parentheses, and other bank-specific
 conventions remain the plugin's responsibility. No process-wide locale is
 changed, and existing plugin overrides continue to work.
+
+Transaction identity
+====================
+
+Prefer stable transaction IDs supplied by the bank. The historical
+``generate_transaction_id`` and ``generate_unique_transaction_id`` behavior is
+preserved because changing previously imported FITIDs can create duplicates in
+accounting software. Plugins can opt into ``version=2`` on either helper to use
+structured fields, including payee and references, instead of ambiguous field
+concatenation. The unique helper distinguishes otherwise identical records
+within a supplied set, but ordering and overlapping exports still require a
+bank-specific policy. Plan an explicit migration before changing an existing
+plugin's ID version. ``convert --strict`` rejects duplicate FITIDs in an export.
