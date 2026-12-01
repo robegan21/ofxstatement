@@ -1,0 +1,289 @@
+ofxstatement security and usage audit
+Reviewed November 30, 2026
+Commit: aa0bed20f27fd4ce84027a4bb06736cbcd790037
+
+Historical snapshot: this report describes the pre-fix commit above. Fixes
+have since been implemented in this fork. Do not interpret the original
+findings below as the current branch's implementation.
+
+I found no evidence of malware, deliberate exfiltration, telemetry, hidden bank
+access, or a network upload path in the core converter. I did find reproducible
+privacy, data-loss, and financial-data integrity problems. This is not an
+unqualified clean bill of health. No critical remote exploit was identified.
+
+This checkout is robegan21/ofxstatement, a fork of kedder/ofxstatement. The
+reviewed commit also matched upstream master when checked. Its version is
+0.9.4.dev0, whereas PyPI currently publishes 0.9.3. Conclusions about this
+checkout do not automatically describe the published wheel or older releases.
+
+Scope and verification
+
+- Reviewed the core Python modules, packaging, dependency declarations, recent
+  changes, CI workflow, and risky API usage in tracked files.
+- Ran the existing suite against this checkout with Python 3.12.3: 26 passed.
+  Available pytest tooling came from an existing temporary virtual environment;
+  PYTHONPATH=src selected this repository, rather than its installed 0.9.3 copy.
+  Coverage options were disabled because that environment lacks pytest-cov.
+- Used pip-audit 2.10.1 to check the exact locked third-party dependency versions
+  applicable on Python 3.12: 18 package/version pairs, no known vulnerabilities.
+  This included platformdirs 4.14.9, the sole declared runtime dependency of this
+  checkout. The scan used --no-deps and --disable-pip and did not resolve or
+  install packages. Inapplicable environment markers were respected. The local
+  project itself was assessed by source review, not this vulnerability lookup.
+- Reproduced the findings below using synthetic data and temporary files.
+  Existing bank statements and user financial data were not used or uploaded.
+- Read the live public GitHub API: 14 open issues, 7 open PRs, and summaries and
+  bodies of all 307 closed PRs. Inspected patches for open PRs 377, 263, and 89.
+  The public repository advisory endpoint returned an empty list.
+- Enumerated 81 forks returned by the API and compared 39 default branches:
+  forks pushed since 2024 plus selected historical contributors. Inspected
+  divergent patches. This is not a review of every branch in every fork.
+- Did not modify production code, install unreviewed plugins, execute fork
+  code, or post findings to GitHub.
+
+Confirmed findings, ordered by practical priority
+
+1. HIGH data integrity: localized amounts can be silently misinterpreted.
+
+   Source: src/ofxstatement/parser.py:79 and src/ofxstatement/ofx.py:361.
+   parse_decimal replaces every comma with a decimal point. A CSV amount
+   "1,234", meaning 1234 in a US export, becomes Decimal('1.234') and is written
+   as <TRNAMT>1.23</TRNAMT>. Both "1,234.56" and "1.234,56" instead raise
+   InvalidOperation. This matters when a plugin uses the shared parser without
+   first normalizing its particular bank's number format. Plugins that implement
+   correct normalization may avoid it.
+
+   Upstream issue 67 remains open and describes the same design problem:
+   https://github.com/kedder/ofxstatement/issues/67
+
+   Before use: verify the chosen plugin's decimal and thousands separators using
+   representative exports. A repair should use an explicit bank-specific number
+   format and reject ambiguous input. Do not blindly change the shared behavior
+   without checking plugins that depend on decimal commas.
+
+2. HIGH data loss: output handling can destroy existing data.
+
+   Source: src/ofxstatement/tool.py:22 and :199.
+   smart_open uses open(path, 'w'), truncating the destination before the OFX is
+   serialized. A memo containing an XML-invalid control character with --pretty
+   caused an ExpatError and left an existing output file at zero bytes. Conversion
+   also follows output symlinks. Using the same pathname for real CSV input and
+   output succeeded with exit code 0 and replaced the original CSV with OFX.
+
+   The symlink case requires an attacker able to prepare the selected output
+   path; it is not evidence of remote command execution. Accidental same-file
+   use and loss of a previous output need no attacker.
+
+   Before use: preserve original CSVs, use distinct new output paths, and avoid
+   shared writable output directories. A repair should reject input/output file
+   identity (including aliases), serialize and encode before replacement, create
+   a private temporary file beside the destination, and commit it atomically
+   under an explicit overwrite/symlink policy.
+
+3. MEDIUM privacy: OFX output can be readable by other local users.
+
+   Source: src/ofxstatement/tool.py:32.
+   Files inherit ordinary open()/umask behavior. With umask 022 a new OFX file
+   was mode 0644, including its account identifiers and transaction details.
+   Other users can read it if its containing directories also permit access.
+   An existing destination retains its preexisting permissions. There is no
+   encryption of the generated financial data.
+
+   Before use: run with umask 077 and save inside a private directory. This does
+   not tighten permissions on existing files. A repair should default to 0600
+   and avoid inheriting a public destination's mode during atomic replacement.
+
+4. MEDIUM plugin selection defect; plugins themselves are fully trusted code.
+
+   Source: src/ofxstatement/plugin.py:15 and :25.
+   get_plugin calls entry_points(name=name), omitting group='ofxstatement'.
+   A synthetic entry point registered under an unrelated application's group
+   was imported and instantiated successfully. Installed same-name entry points
+   can cause unintended imports or PluginNameConflict failures. Exploitation
+   requires influence over the Python environment or the selected plugin name;
+   an ordinary CSV cell does not choose an entry point.
+
+   Repair: filter by both group and name, then check the loaded plugin contract.
+   An isolated environment containing only the required audited plugin reduces
+   accidental collisions.
+
+   Separately, list-plugins imports every installed ofxstatement entry point to
+   read its docstring. This is intentional plugin execution, not a sandboxed
+   inventory operation. A malicious plugin has the user's file and network
+   permissions. The core contains no bank parsers; auditing the selected plugin
+   and its dependencies is required before making an end-to-end privacy claim.
+
+5. MEDIUM data integrity: validation is incomplete and partly disappears under
+   Python optimization.
+
+   Sources: src/ofxstatement/statement.py:122, :206, :293; parser.py:37;
+   tool.py:185.
+   Bank lines with IDs but no dates and NaN/Infinity amounts passed validation
+   and were serialized. Duplicate IDs were also accepted. Statement.assert_valid
+   mainly checks balances when both exist; it does not independently revalidate
+   every bank and investment line or ensure complete account/date metadata.
+   Plugin implementations can bypass the base parser's line validation.
+
+   Most field checks are assert statements. Under python -O an invalid bank
+   transaction type and missing identifiers passed assert_valid. AssertionError
+   and several common conversion exceptions are not turned into the CLI's clean
+   validation-error result. Balance comparison uses math.isclose, converting
+   Decimals to floats with a relative tolerance: an empty statement with start
+   balance 100000000 and end balance 100000000.01 passed validation.
+
+   Repair: explicit ValidationError checks, finite Decimals, required dates and
+   amounts, duplicate detection, and a deliberate Decimal/currency reconciliation
+   policy. Do not run this converter with PYTHONOPTIMIZE enabled. Independently
+   compare transaction counts and amounts with the original bank export.
+
+6. MEDIUM data integrity: distinct transactions can receive the same generated
+   identifier without breaking SHA-1.
+
+   Source: src/ofxstatement/statement.py:437.
+   The helper hashes date, memo and amount without field delimiters and omits
+   payee. On the same date, memo='A1', amount=23 and memo='A', amount=123 produce
+   identical hashes because both hash the same concatenated bytes. Identical
+   same-day payments can also share IDs. An importer that treats FITID as a
+   duplicate key can suppress legitimate entries.
+
+   generate_unique_transaction_id helps distinguish duplicates within a supplied
+   set, but use is plugin-dependent and is not enforced by the converter. It
+   does not establish a bank-backed identity across overlapping exports.
+
+   Repair: prefer bank-issued stable transaction IDs. Otherwise use an
+   unambiguous structured encoding with a documented duplicate policy. Changing
+   existing generated IDs requires an import/deduplication migration plan.
+
+7. CONDITIONAL blocker for bond users: BUYDEBT validation fails, and CUSIP
+   securities are described as stock tickers.
+
+   Sources: src/ofxstatement/statement.py:300 and ofx.py:166.
+   A valid synthetic BUYDEBT line reached its validation function, then fell
+   through the following independent if/elif chain and raised AssertionError.
+   The writer also always uses STOCKINFO and UNIQUEIDTYPE=TICKER for securities.
+
+   Open PR 377 in alp3's debtinfo-support branch supplies the if-to-elif fix and
+   CUSIP/DEBTINFO support with a test:
+   https://github.com/kedder/ofxstatement/pull/377
+
+   The control-flow fix is directly justified. The larger patch infers a CUSIP
+   and debt security from any nine-character uppercase alphanumeric identifier;
+   review this modeling choice against the intended securities before adoption.
+   Ordinary checking/savings CSV conversion does not need this feature.
+
+Upstream issues that affect readiness
+
+- Issue 67: amount parsing is a current, reproduced concern; see finding 1.
+- Issues 102 and 103: period-end versus balance-as-of semantics. The helper still
+  sets end_date to the latest transaction date, and the writer reuses it for
+  DTEND and DTASOF. Verify inclusive/exclusive boundaries and the actual balance
+  date in the target importer, especially for overlapping statement periods.
+  These remain open reports; no complete independent OFX conformance test was
+  performed here.
+  https://github.com/kedder/ofxstatement/issues/102
+  https://github.com/kedder/ofxstatement/issues/103
+- Issue 330: source/editable plugin installations can fail with
+  ModuleNotFoundError: ofxstatement.tool. A commenter reports a downgrade to
+  0.9.1 as a workaround. The exact configuration was not reproduced here; do not
+  assume a generic downgrade is appropriate given subsequent correctness fixes.
+  Validate the exact core/plugin installation combination.
+  https://github.com/kedder/ofxstatement/issues/330
+- Issue 306: failures involve specific Triodos and Argenta plugins. The author
+  reports Nick-DT's Argenta fork works with both French and Dutch statements
+  where the original plugin failed. This is evidence that the plugin variant,
+  version, and bank-export language matter, not a universal core failure.
+  https://github.com/kedder/ofxstatement/issues/306
+  https://github.com/Nick-DT/ofxstatement-be-argenta
+- Issue 343: reports a commented header. Current OfxWriter produces an
+  uncommented OFXHEADER header, and synthetic output confirmed it. The reported
+  behavior was not reproduced at the reviewed commit; test importer compatibility
+  rather than treating this open issue as an established current defect.
+  https://github.com/kedder/ofxstatement/issues/343
+- Issue 71: file-handle ownership is unclear in the plugin/parser interface.
+  Lower priority for a single CLI conversion; relevant to long-running embedding
+  or batch integrations.
+  https://github.com/kedder/ofxstatement/issues/71
+- Requests for Robinhood, batch mode, multi-output/multi-currency conversion,
+  ISO20022 writing and more metadata are features, not demonstrated security
+  emergencies. No other open issue established a critical core security flaw.
+
+PR and fork conclusions
+
+- PR 377 is the most material outstanding functional fix for bond/CUSIP use;
+  see finding 7. Its feature branch matters even though alp3/master is behind
+  upstream with no unique commits.
+- PR 263 proposes investment parser typing and includes older investment and
+  packaging changes, several now superseded upstream. It is not a necessary
+  security patch and should not be imported wholesale into current code.
+  https://github.com/kedder/ofxstatement/pull/263
+- PR 89 adds optional downloads from bank websites. It is absent from this
+  checkout and unnecessary for local CSV conversion. Adopting it would expand
+  network and credential handling and require a separate review.
+  https://github.com/kedder/ofxstatement/pull/89
+- PR 118 concerns Power architecture support; the other three open PRs are
+  development dependency updates already overtaken by this checkout's versions.
+  None establishes a missing critical local-conversion security fix.
+- Of the 39 compared default branches, 35 have no commits ahead of upstream.
+  SavantEnvs and mayhemheroes add fuzzing/CI infrastructure, not converter fixes.
+  jaik03/master contains an old INVBANKTRAN implementation; current upstream
+  already implements that behavior. omarkohl/master adds a plugin README link
+  now already present. I found no compelling reason to switch core forks.
+  https://github.com/SavantEnvs/ofxstatement/tree/mayhem
+  https://github.com/mayhemheroes/ofxstatement/tree/mayhem
+  https://github.com/jaik03/ofxstatement
+  https://github.com/omarkohl/ofxstatement
+- Historical contributions already incorporated include investment precision
+  (257), OFX transaction element order (243), broader spec compliance (332),
+  exchange-rate precision (369), investment balances (375), and transfer
+  direction (378). These are reasons to distinguish current source from an
+  older release, rather than reasons to adopt a stale fork.
+  https://github.com/kedder/ofxstatement/pull/257
+  https://github.com/kedder/ofxstatement/pull/243
+  https://github.com/kedder/ofxstatement/pull/332
+  https://github.com/kedder/ofxstatement/pull/369
+  https://github.com/kedder/ofxstatement/pull/375
+  https://github.com/kedder/ofxstatement/pull/378
+
+Privacy and supply-chain observations
+
+The core reads the configured local INI file, invokes the selected plugin,
+serializes OFX, and writes to a selected path or stdout. XML text is escaped by
+ElementTree; a synthetic attempt to inject an extra XML element through a memo
+remained literal text. There is no eval, pickle deserialization, shell=True,
+credential harvesting, remote update mechanism, or runtime HTTP client in the
+reviewed core. The editor subprocess uses an argument list and runs only for
+edit-config. Invalid XML control characters remain an input-validation concern.
+
+The CI workflow deliberately contacts package indexes and Coveralls. That
+external coverage reporting occurs in CI, not during normal conversion. Do not
+add private bank exports to tracked fixtures or CI artifacts. Routine CLI logging
+includes input paths, and validation failures can include balance amounts or
+plugin-supplied error text. Redirected logs should be treated as potentially
+sensitive. Output '-' intentionally writes financial data to stdout.
+
+Dependency declarations allow future dependency versions, and CI uses mutable
+action tags and installs some tooling/plugins without exact pins. These are
+ordinary supply-chain hardening opportunities, not evidence of compromise. A
+vulnerability database result cannot certify package contents or maintainer
+accounts. The installed platformdirs code, published distributions, arbitrary
+plugin dependencies, Git history, every fork branch, and the target accounting
+application were not exhaustively audited.
+
+Practical recommendation
+
+For manual use: choose and audit the specific plugin; use a supported Python in
+an isolated environment, private directories and umask 077; preserve original
+CSVs; write to a new distinct output path; and verify converted counts, signs,
+amounts, currencies, dates and repeat-import behavior in a disposable accounting
+file before using a real ledger. Network isolation can enforce local-only
+execution after dependencies have been installed.
+
+Before unattended or shared-system use, fix output-file safety and privacy,
+plugin group filtering, and explicit validation. Treat ambiguous numeric formats
+as a blocker until the chosen plugin's behavior is verified or repaired. Bond
+users also need the BUYDEBT fix and appropriate security identification support.
+
+Reproduction artifacts are in /tmp/ofxstatement-security-audit/:
+reproduce.py, reproduction-results.jsonl, dependency-audit.json, exact dependency
+input lists, live GitHub metadata/PR patches, and the selected fork comparisons.
+These temporary artifacts contain synthetic data and public repository metadata.
