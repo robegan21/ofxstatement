@@ -469,7 +469,7 @@ class InvestStatementLine(Printable):
                 ),
                 self,
             )
-        if not (self.amount):
+        if self.amount is None:
             raise exceptions.ValidationError("Invalid value: amount", self)
 
     def assert_valid_invexpense(self):
