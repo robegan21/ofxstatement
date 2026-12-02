@@ -284,6 +284,7 @@ class OfxWriter(object):
 
     def buildInvestTransaction(self, line: InvestStatementLine) -> None:
         line.assert_valid_debt_details()
+        line.assert_valid_units_precision()
         # invest transactions must always have trntype
         if line.trntype is None:
             return
@@ -345,7 +346,13 @@ class OfxWriter(object):
             self.buildText("SUBACCTSEC", "OTHER")
 
         self.buildAmount(
-            "UNITS", line.units, precision=self.invest_transactions_float_precision
+            "UNITS",
+            line.units,
+            precision=(
+                self.invest_transactions_float_precision
+                if line.units_precision is None
+                else line.units_precision
+            ),
         )
         if line.trntype == "TRANSFER":
             self.buildText("TFERACTION", line.trntype_detailed, False)

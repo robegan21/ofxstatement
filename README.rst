@@ -438,6 +438,12 @@ independently of the identifier. It defaults to the identifier as before.
 Conflicting nonempty names for one identifier are rejected; a missing name may
 be supplied by another transaction without modifying the original objects.
 
+Plugins can opt into ``units_precision`` (an integer from 0 through 18) on an
+investment line to retain fractional units. The default remains five decimal
+places; totals and unit-price formatting are unaffected. Plugins must choose
+sufficient precision for their source and reject unsupported precision instead
+of silently rounding away units.
+
 For debt securities, also set ``security_type="DEBT"``, ``par_value`` as a
 ``Decimal``, and ``debt_type="COUPON"`` or ``"ZERO"``. These supply the required
 ``DEBTINFO`` fields. Use consistent metadata for every transaction referring to

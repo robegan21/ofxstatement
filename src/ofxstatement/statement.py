@@ -293,6 +293,7 @@ class InvestStatementLine(Printable):
     date_settle: Optional[datetime] = None
     unit_price: Optional[D] = None  # required for buy/sell transactions
     units: Optional[D] = None  # required for buy/sell transactions
+    units_precision: Optional[int] = None
 
     def __init__(
         self,
@@ -312,6 +313,7 @@ class InvestStatementLine(Printable):
         accrued_interest: Optional[D] = None,
         debt_sell_reason: Optional[str] = None,
         date_settle: Optional[datetime] = None,
+        units_precision: Optional[int] = None,
     ) -> None:
         self.id = id
         self.date = date
@@ -328,6 +330,7 @@ class InvestStatementLine(Printable):
         self.accrued_interest = accrued_interest
         self.debt_sell_reason = debt_sell_reason
         self.date_settle = date_settle
+        self.units_precision = units_precision
 
     def __str__(self) -> str:
         return """
@@ -350,6 +353,7 @@ class InvestStatementLine(Printable):
         """Ensure that fields have valid values"""
         self.assert_valid_security()
         self.assert_valid_debt_details()
+        self.assert_valid_units_precision()
         # Every transaction needs an ID and date
         if not (self.id):
             raise exceptions.ValidationError("Invalid value: id", self)
@@ -382,6 +386,12 @@ class InvestStatementLine(Printable):
                 ),
                 self,
             )
+
+    def assert_valid_units_precision(self) -> None:
+        if self.units_precision is not None and (
+            type(self.units_precision) is not int or not 0 <= self.units_precision <= 18
+        ):
+            raise exceptions.ValidationError("Invalid units precision", self)
 
     def assert_valid_debt_details(self) -> None:
         if self.accrued_interest is not None:
