@@ -242,6 +242,16 @@ class OfxWriter(object):
                     raise ValidationError(
                         "Conflicting security metadata", self.statement
                     )
+                if (
+                    previous.security_name is not None
+                    and line.security_name is not None
+                    and previous.security_name != line.security_name
+                ):
+                    raise ValidationError(
+                        "Conflicting security metadata", self.statement
+                    )
+                if previous.security_name is None and line.security_name is not None:
+                    securities[key] = line
                 continue
             securities[key] = line
 
@@ -260,7 +270,7 @@ class OfxWriter(object):
             self.buildText("UNIQUEID", security_id)
             self.buildText("UNIQUEIDTYPE", line.security_id_type)
             tb.end("SECID")
-            self.buildText("SECNAME", security_id)
+            self.buildText("SECNAME", line.security_name or security_id)
             if line.security_id_type == "TICKER":
                 self.buildText("TICKER", security_id)
             tb.end("SECINFO")
@@ -293,11 +303,11 @@ class OfxWriter(object):
         inner_tran_type_tag_name = None
         if line.trntype.startswith("BUY"):
             inner_tran_type_tag_name = "INVBUY"
-            if line.trntype == "BUYMF" or line.trntype == "BUYSTOCK":
+            if line.trntype in ("BUYMF", "BUYSTOCK", "BUYOTHER"):
                 tran_type_detailed_tag_name = "BUYTYPE"
         elif line.trntype.startswith("SELL"):
             inner_tran_type_tag_name = "INVSELL"
-            if line.trntype == "SELLMF" or line.trntype == "SELLSTOCK":
+            if line.trntype in ("SELLMF", "SELLSTOCK", "SELLOTHER"):
                 tran_type_detailed_tag_name = "SELLTYPE"
         elif line.trntype == "INCOME":
             tran_type_detailed_tag_name = "INCOMETYPE"

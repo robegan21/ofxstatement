@@ -36,12 +36,14 @@ STMTTRN_TRNTYPES = [
 INVEST_TRANSACTION_TYPES = [
     "BUYDEBT",
     "BUYMF",
+    "BUYOTHER",
     "BUYSTOCK",
     "INCOME",
     "INVEXPENSE",
     "INVBANKTRAN",
     "SELLDEBT",
     "SELLMF",
+    "SELLOTHER",
     "SELLSTOCK",
     "TRANSFER",
 ]
@@ -274,6 +276,7 @@ class InvestStatementLine(Printable):
     # Explicit metadata supplied by plugins; never inferred from ID length.
     security_id_type: str = "TICKER"
     security_type: str = "STOCK"
+    security_name: Optional[str] = None
     par_value: Optional[D] = None
     debt_type: Optional[str] = None
     # Transaction type, must be one of INVEST_TRANSACTION_TYPES
@@ -303,6 +306,7 @@ class InvestStatementLine(Printable):
         *,
         security_id_type: str = "TICKER",
         security_type: str = "STOCK",
+        security_name: Optional[str] = None,
         par_value: Optional[D] = None,
         debt_type: Optional[str] = None,
         accrued_interest: Optional[D] = None,
@@ -318,6 +322,7 @@ class InvestStatementLine(Printable):
         self.amount = amount
         self.security_id_type = security_id_type
         self.security_type = security_type
+        self.security_name = security_name
         self.par_value = par_value
         self.debt_type = debt_type
         self.accrued_interest = accrued_interest
@@ -354,7 +359,7 @@ class InvestStatementLine(Printable):
         # Each transaction type has slightly different requirements
         if self.trntype == "BUYDEBT":
             self.assert_valid_buydebt()
-        elif self.trntype == "BUYMF" or self.trntype == "BUYSTOCK":
+        elif self.trntype in ("BUYMF", "BUYSTOCK", "BUYOTHER"):
             self.assert_valid_buystock()
         elif self.trntype == "INCOME":
             self.assert_valid_income()
@@ -364,7 +369,7 @@ class InvestStatementLine(Printable):
             self.assert_valid_invexpense()
         elif self.trntype == "SELLDEBT":
             self.assert_valid_selldebt()
-        elif self.trntype == "SELLMF" or self.trntype == "SELLSTOCK":
+        elif self.trntype in ("SELLMF", "SELLSTOCK", "SELLOTHER"):
             self.assert_valid_sellstock()
         elif self.trntype == "TRANSFER":
             self.assert_valid_transfer()
@@ -405,8 +410,14 @@ class InvestStatementLine(Printable):
     def assert_valid_security(self) -> None:
         if not self.security_id_type:
             raise exceptions.ValidationError("Missing security identifier type", self)
-        if self.security_type not in ("STOCK", "DEBT"):
+        if self.security_type not in ("STOCK", "DEBT", "OTHER"):
             raise exceptions.ValidationError("Unsupported security type", self)
+        if self.security_name is not None and (
+            not isinstance(self.security_name, str)
+            or not self.security_name.strip()
+            or len(self.security_name) > 120
+        ):
+            raise exceptions.ValidationError("Invalid security name", self)
         if self.par_value is not None:
             finite = (
                 self.par_value.is_finite()

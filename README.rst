@@ -430,6 +430,14 @@ Plugins can explicitly set ``security_id_type="CUSIP"`` (or another identifier
 scheme) on ``InvestStatementLine``. Identifier scheme and asset class are
 separate: a CUSIP does not necessarily identify a bond.
 
+For investments without a public ticker or established asset class, plugins
+can use ``security_id_type="OTHER"`` and ``security_type="OTHER"`` with a stable
+identifier, and emit ``BUYOTHER``/``SELLOTHER`` trades. The optional
+``security_name`` supplies the displayed ``SECNAME`` (up to 120 characters),
+independently of the identifier. It defaults to the identifier as before.
+Conflicting nonempty names for one identifier are rejected; a missing name may
+be supplied by another transaction without modifying the original objects.
+
 For debt securities, also set ``security_type="DEBT"``, ``par_value`` as a
 ``Decimal``, and ``debt_type="COUPON"`` or ``"ZERO"``. These supply the required
 ``DEBTINFO`` fields. Use consistent metadata for every transaction referring to
