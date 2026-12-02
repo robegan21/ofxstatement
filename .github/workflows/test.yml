@@ -76,7 +76,7 @@ jobs:
         pip install build wheel pytest pytest-cov "setuptools>=77.0.3"
         python -m build
         pip install dist/*.whl
-    - name: Verify build metadata and packaged license
+    - name: Verify license metadata and legacy namespace compatibility
       env:
         OFXSTATEMENT_PACKAGING_TESTS: "1"
       run: python -m pytest src/ofxstatement/tests/test_packaging.py

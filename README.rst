@@ -354,7 +354,12 @@ The core retains namespace registration for existing plugins that use
 ``ofxstatement.plugins`` and setuptools namespace bootstrap files. This is
 required for editable core installations to coexist with those plugins.
 Namespace extension uses ``pkgutil`` from the standard library; no runtime
-``pkg_resources`` dependency is needed. New plugins can follow the sample
+``pkg_resources`` dependency is needed. The setuptools namespace-registration
+deprecation warning is retained deliberately: removing registration breaks
+legacy plugins with editable and strict-editable core installations. Build
+integration tests exercise both legacy namespace and separate-package entry
+point plugins with wheel, editable, and strict-editable core installs. New
+plugins can follow the sample
 plugin's separate top-level package and register an ``ofxstatement`` entry point
 without sharing Python package directories.
 
