@@ -343,6 +343,13 @@ And finally run the test suite::
 
 When satisfied, you may create a pull request.
 
+Packaging uses setuptools 77.0.3 or newer and the modern ``license-files``
+metadata. Wheels and source distributions include the original ``LICENSE.txt``
+unchanged; no replacement SPDX license expression or new license terms are
+introduced. To run the build integration checks with setuptools installed::
+
+  $ OFXSTATEMENT_PACKAGING_TESTS=1 python -m pytest src/ofxstatement/tests/test_packaging.py
+
 The core retains namespace registration for existing plugins that use
 ``ofxstatement.plugins`` and setuptools namespace bootstrap files. This is
 required for editable core installations to coexist with those plugins.
