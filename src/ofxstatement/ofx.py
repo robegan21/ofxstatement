@@ -225,9 +225,6 @@ class OfxWriter(object):
         tb.end("INVSTMTTRNRS")
         tb.end("INVSTMTMSGSRSV1")
 
-        tb.start("SECLISTMSGSRSV1", {})
-        tb.start("SECLIST", {})
-
         # Preserve first-seen order, distinguishing explicit identifier types.
         securities: Dict[Tuple[str, str], InvestStatementLine] = {}
         for line in self.statement.invest_lines:
@@ -247,6 +244,13 @@ class OfxWriter(object):
                     )
                 continue
             securities[key] = line
+
+        # Cash-only investment statements have no securities to describe.
+        # An empty self-closing SECLIST is rejected by native SGML parsers.
+        if not securities:
+            return
+        tb.start("SECLISTMSGSRSV1", {})
+        tb.start("SECLIST", {})
 
         for (_, security_id), line in securities.items():
             info_tag = line.security_type + "INFO"
